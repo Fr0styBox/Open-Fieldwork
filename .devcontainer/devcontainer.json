@@ -1,0 +1,22 @@
+{
+  "name": "Open Fieldwork",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:24-bookworm",
+  "features": {
+    // PostgreSQL, file storage and the mail catcher run as containers inside the dev container.
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "npm install --global pnpm@11.25.0 && pnpm install --frozen-lockfile && pnpm setup:env",
+  "forwardPorts": [3100, 4100, 58025, 59000],
+  "portsAttributes": {
+    "3100": { "label": "Open Fieldwork", "onAutoForward": "notify" },
+    "4100": { "label": "API and Swagger UI", "onAutoForward": "silent" },
+    "58025": { "label": "Captured email (Mailpit)", "onAutoForward": "silent" },
+    "59000": { "label": "File storage", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "Prisma.prisma", "bradlc.vscode-tailwindcss"]
+    }
+  }
+}

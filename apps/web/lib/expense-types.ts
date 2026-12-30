@@ -1,0 +1,136 @@
+export type ExpensePerson = { id: string; name: string; active: boolean };
+export type ExpenseCode = {
+  id: string;
+  label: string;
+  active: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+export type ExpenseJob = { id: string; number: number; title: string; clientName: string; status?: string };
+export type ExpenseReceipt = {
+  id: string;
+  expenseId: string;
+  fileName: string;
+  contentType: 'image/png' | 'image/jpeg' | 'application/pdf';
+  size: number;
+  status: 'PENDING' | 'READY';
+  createdAt: string;
+  completedAt: string | null;
+  deletedAt: string | null;
+};
+export type ExpenseRecord = {
+  id: string;
+  version: number;
+  name: string | null;
+  description: string;
+  amountCents: number;
+  expenseDate: string;
+  incurredAt: string;
+  costBasis: 'AS_ENTERED' | 'UNKNOWN';
+  source: 'MANUAL' | 'LEGACY' | 'ADJUSTMENT';
+  jobId: string | null;
+  job: ExpenseJob | null;
+  createdById: string | null;
+  createdBy: ExpensePerson | null;
+  reimbursableToId: string | null;
+  reimbursableTo: ExpensePerson | null;
+  reimbursementStatus: 'NOT_REQUIRED' | 'PENDING' | 'PAID';
+  accountingCodeId: string | null;
+  accountingCodeLabel: string | null;
+  paidAt: string | null;
+  paidById: string | null;
+  payrollBatchId: string | null;
+  originalExpenseId: string | null;
+  adjustmentReason: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  receiptCount: number;
+  permissions: { canEdit: boolean; canDelete: boolean; canAdjust: boolean; canManageReceipts: boolean };
+  receipts?: ExpenseReceipt[];
+  adjustments?: ExpenseRecord[];
+};
+export type ExpenseTotals = {
+  count: number;
+  amountCents: number;
+  jobExpenseCents: number;
+  generalExpenseCents: number;
+  pendingReimbursementCents: number;
+  paidReimbursementCents: number;
+};
+export type ExpensePage = {
+  items: ExpenseRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+  totals: ExpenseTotals;
+};
+export type ExpenseOptions = {
+  jobs: ExpenseJob[];
+  jobsHasMore: boolean;
+  users: ExpensePerson[];
+  codes: ExpenseCode[];
+  canManageCodes: boolean;
+  canConfirmPayroll: boolean;
+};
+export type ExpenseHistory = {
+  items: {
+    id: string;
+    action: string;
+    createdAt: string;
+    actor: { id: string; name: string } | null;
+    before: Partial<ExpenseRecord> | null;
+    after: Partial<ExpenseRecord> | null;
+    reason: string | null;
+    receipt?: { id: string; fileName: string; sha256: string | null };
+  }[];
+};
+export type SelectedExpense = {
+  id: string;
+  version: number;
+  name: string;
+  amountCents: number;
+  userId: string;
+  userName: string;
+  expenseDate: string;
+};
+export type PayrollResult = {
+  updatedCount: number;
+  throughDate: string;
+  userIds: string[];
+  batchId: string;
+  includeTime: boolean;
+  paidExpenseCount: number;
+  paidExpenseCents: number;
+  timeEntryIds: string[];
+  expenseIds: string[];
+  timeCostCents: number;
+  payableSeconds: number;
+  confirmedAt: string;
+};
+export type PayrollBatch = {
+  id: string;
+  createdAt: string;
+  actor: { id: string; name: string };
+  throughDate: string;
+  cutoffAt: string;
+  includeTime: boolean;
+  userIds: string[];
+  timeCostCents: number;
+  payableSeconds: number;
+  expenseCents: number;
+  timeEntries: {
+    id: string;
+    userId: string;
+    version: number;
+    durationSeconds: number;
+    payable: boolean;
+    hourlyCostCents: number;
+    costCents: number;
+  }[];
+  expenses: { id: string; userId: string; version: number; amountCents: number }[];
+  idempotencyKey: string;
+};
+export type PayrollPage = { items: PayrollBatch[]; total: number; limit: number; offset: number; hasMore: boolean };

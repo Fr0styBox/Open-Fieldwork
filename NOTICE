@@ -1,0 +1,33 @@
+Open Fieldwork
+Copyright 2026 The Open Fieldwork Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material included in this repository
+------------------------------------------------
+
+Noto Sans, Noto Sans Devanagari and Noto Sans Tamil
+  Files:    apps/api/assets/fonts/*.ttf
+  Source:   https://github.com/notofonts
+  License:  SIL Open Font License 1.1, see apps/api/assets/fonts/OFL.txt
+  Use:      embedded in the PDF documents that the API creates
+
+Contributor Covenant 3.0
+  File:     CODE_OF_CONDUCT.md
+  Source:   https://www.contributor-covenant.org
+  License:  Creative Commons Attribution-ShareAlike 4.0 International
+
+Third-party material that is downloaded, not included
+-----------------------------------------------------
+
+The packages named in pnpm-lock.yaml are installed from the npm registry and keep their own licenses. A container image
+built from the Dockerfile contains them, and whoever distributes such an image also distributes them. Almost all use the
+MIT, Apache-2.0, ISC or BSD licenses. These use other terms:
+
+  @img/sharp-libvips-*   LGPL-3.0-or-later   prebuilt image library, an optional dependency of Next.js, linked dynamically
+  caniuse-lite           CC-BY-4.0           browser support data from https://caniuse.com
+  argparse               Python-2.0          command-line parser
+  lightningcss           MPL-2.0             CSS compiler, used while building
+
+"pnpm licenses list" prints the full list. The container images used by compose.yaml (PostgreSQL, SeaweedFS and Mailpit)
+are downloaded from their publishers and keep their own licenses.

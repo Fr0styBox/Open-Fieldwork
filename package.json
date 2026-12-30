@@ -1,0 +1,85 @@
+{
+  "name": "open-fieldwork",
+  "version": "0.1.0",
+  "description": "Open-source, self-hosted field service management software: scheduling, quotes, jobs, invoices and a client portal for service businesses",
+  "keywords": [
+    "field-service-management",
+    "field-service",
+    "field-work",
+    "fsm",
+    "self-hosted",
+    "open-source",
+    "scheduling",
+    "dispatch",
+    "work-orders",
+    "quoting",
+    "estimates",
+    "invoicing",
+    "crm",
+    "client-portal",
+    "job-management",
+    "small-business",
+    "nestjs",
+    "nextjs",
+    "postgresql",
+    "typescript"
+  ],
+  "homepage": "https://github.com/niyasnext/Open-Fieldwork#readme",
+  "bugs": {
+    "url": "https://github.com/niyasnext/Open-Fieldwork/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/niyasnext/Open-Fieldwork.git"
+  },
+  "license": "Apache-2.0",
+  "author": "The Open Fieldwork Authors",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "quickstart": "node scripts/quickstart.mjs",
+    "dev": "node --env-file=.env scripts/dev.mjs",
+    "build": "turbo run build",
+    "check": "turbo run //#format:check //#lint typecheck test",
+    "lint": "eslint . --max-warnings 17",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write . --log-level warn",
+    "format:check": "prettier --check . --log-level warn",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "node --env-file=.env scripts/test-integration.mjs",
+    "test:migrations": "node --env-file=.env scripts/test-migrations.mjs",
+    "setup:env": "node scripts/setup-env.mjs",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "db:generate": "pnpm --filter @open-fieldwork/database generate",
+    "db:migrate": "node --env-file=.env scripts/database.mjs migrate",
+    "db:seed": "node --env-file=.env scripts/database.mjs seed",
+    "demo:seed": "node --env-file=.env scripts/seed-demo.mjs",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.3",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "turbo": "2.11.8",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,md,css,yml,yaml}": "prettier --write"
+  }
+}

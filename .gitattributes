@@ -1,0 +1,8 @@
+# Files run on Linux (containers, CI) keep LF line endings in every checkout and archive, also on Windows with
+# core.autocrlf=true; a CRLF shell script or Dockerfile fails on Linux.
+*.sh text eol=lf
+Dockerfile text eol=lf
+deploy/** text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+LICENSE text eol=lf

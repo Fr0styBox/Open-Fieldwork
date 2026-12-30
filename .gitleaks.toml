@@ -1,0 +1,15 @@
+# Gitleaks configuration: the default rules, plus the exact synthetic values that tests use where a secret would be.
+title = "Open Fieldwork"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up test values: a client link token, the RFC 6238 test secret, a counting hex key and an example UUID"
+regexTarget = "line"
+regexes = [
+  '''aB3_dE6-gH9iJ2kL5mN8oP1qR4sT7uV0wX3yZ6aB9cD''',
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+  '''(?i)0123456789abcdef0123456789abcdef''',
+  '''0f8fad5b-d9cb-469f-a165-70867728950e''',
+]

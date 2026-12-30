@@ -1,0 +1,56 @@
+# Interface conventions
+
+How screens in `apps/web` look and behave. What a particular screen must do is on its page in
+[docs/features](../README.md#feature-reference).
+
+## Look
+
+- Colors, shadow and the sidebar width are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
+  `--mint`, `--lime`, `--canvas`, `--surface`, `--ink`, `--muted`, `--line`, `--red`). Use them instead of new values.
+- The app uses the system's sans-serif font and [Lucide](https://lucide.dev) icons. It loads no fonts, scripts or images
+  from other sites; only an installation with Google Maps switched on loads that one.
+- Shared classes and component styles live in `globals.css`. Tailwind CSS is available for small layout needs.
+
+## Building blocks
+
+Use the shared controls in `apps/web/components/ui.tsx` before you write a new one:
+
+| Component                                   | For                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                      |
+| `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message               |
+| `Modal`                                     | Dialogs: traps the focus, closes with Escape, and gives the focus back            |
+| `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state |
+
+Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dates and times with the helpers in
+`apps/web/lib/api.ts`, which know the company's currency, time zone and formats.
+
+## Behavior
+
+- **Show only what works.** No button for something that is not implemented, and no made-up figures.
+- **Hide what the user may not do**, with `can(user, …)` from `lib/permissions.ts`. The API checks again.
+- **Keep what people typed** when saving fails, and say what went wrong in plain words.
+- **Name the record and the effect** before something is deleted or cannot be undone.
+- **Say what happened, not what was asked for.** "Queued" is not "sent", and "recorded" is not "paid".
+- **Numbers come from the API.** The browser does not calculate totals; a preview is labeled as such.
+- **Words:** sentence case, short sentences, no jargon. Say "client", "team member", "visit", "quote" and "invoice".
+
+## Phones and offline
+
+- Field staff work on phones. Every screen must be usable at 375 pixels without scrolling the page sideways; wide tables
+  become cards or scroll inside their box.
+- Screens that field staff use should also work without a connection, see [offline field work](../features/offline.md).
+  Anything saved offline carries an idempotency key.
+
+## Accessibility
+
+- Every control has a label, icon-only buttons have an `aria-label`, and everything works with the keyboard.
+- State is never shown by color alone; badges also carry a word.
+- Known gaps are listed in the [roadmap](../../ROADMAP.md): unlabeled fields in public forms, low contrast of grey text,
+  and one page title for all pages.
+
+## Structure
+
+`app/[[...route]]/page.tsx` is the only route. It renders `components/workspace.tsx`, which picks the screen from the
+address. Put calculations and wording rules in `lib/` as pure functions with a test in `apps/web/tests/`, and keep the
+component to layout and events.

@@ -1,0 +1,86 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { AuthRequest } from '../auth/auth.module';
+import { office } from '../common/access';
+import { PrismaService } from '../common/prisma';
+import { parse } from '../common/validation';
+import { crewAssignmentFilter } from '../teams/crew-assignments';
+import {
+  clientTaskQuery,
+  clientTasks,
+  createTasks,
+  deleteTask,
+  deleteTaskInput,
+  listTasks,
+  setTaskDone,
+  taskInput,
+  taskListQuery,
+  taskPatch,
+  updateTask,
+} from './schedule-tasks';
+
+/** Schedule tasks; the rules are in schedule-tasks.ts. */
+@ApiTags('Schedule tasks')
+@Controller()
+export class ScheduleTasksController {
+  constructor(private readonly db: PrismaService) {}
+
+  private timeZone(companyId: string) {
+    return this.db.company
+      .findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } })
+      .then((company) => company.timeZone);
+  }
+
+  @Get('schedule-tasks') async list(@Req() req: AuthRequest, @Query() query: unknown) {
+    const input = parse(taskListQuery, query);
+    return this.db.serial(async (tx) =>
+      listTasks(
+        tx,
+        req.actor,
+        new Date(input.from),
+        new Date(input.to),
+        await crewAssignmentFilter(tx, req.actor, input.crewId),
+      ),
+    );
+  }
+
+  /** A client's tasks, for the office (field users work from their schedule, as with the client's visits). */
+  @Get('clients/:id/schedule-tasks') async forClient(
+    @Req() req: AuthRequest,
+    @Param('id') clientId: string,
+    @Query() query: unknown,
+  ) {
+    office(req.actor);
+    const input = parse(clientTaskQuery, query);
+    return this.db.serial(async (tx) => clientTasks(tx, req.actor, clientId, input.status));
+  }
+
+  @Post('schedule-tasks') async create(@Req() req: AuthRequest, @Body() body: unknown) {
+    const input = parse(taskInput, body);
+    const timeZone = await this.timeZone(req.actor.companyId);
+    return this.db.serial((tx) => createTasks(tx, req.actor, input, timeZone));
+  }
+
+  @Patch('schedule-tasks/:id') async update(
+    @Req() req: AuthRequest,
+    @Param('id') taskId: string,
+    @Body() body: unknown,
+  ) {
+    const input = parse(taskPatch, body);
+    const timeZone = await this.timeZone(req.actor.companyId);
+    return this.db.serial((tx) => updateTask(tx, req.actor, taskId, input, timeZone));
+  }
+
+  @Post('schedule-tasks/:id/complete') complete(@Req() req: AuthRequest, @Param('id') taskId: string) {
+    return this.db.serial((tx) => setTaskDone(tx, req.actor, taskId, true));
+  }
+
+  @Post('schedule-tasks/:id/reopen') reopen(@Req() req: AuthRequest, @Param('id') taskId: string) {
+    return this.db.serial((tx) => setTaskDone(tx, req.actor, taskId, false));
+  }
+
+  @Delete('schedule-tasks/:id') remove(@Req() req: AuthRequest, @Param('id') taskId: string, @Body() body: unknown) {
+    const input = parse(deleteTaskInput, body ?? {});
+    return this.db.serial((tx) => deleteTask(tx, req.actor, taskId, input.scope));
+  }
+}

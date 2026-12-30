@@ -1,0 +1,41 @@
+# File storage
+
+Open Fieldwork stores uploaded files and generated documents in an S3-compatible object store (AWS S3 or any compatible service), optionally under a key prefix so it can share a bucket with other applications. Code: `apps/api/src/storage/storage-config.ts` (settings, key rules, the prefix middleware), `apps/api/src/storage/storage.module.ts` (`StorageService`: the S3 client, the signer, removal), `apps/api/src/storage/bucket-setup.ts` (optional bucket management), `apps/api/src/storage/file-types.ts` (allowed types and sizes). Uploads, sealing and cleanup are described in [upload-cleanup.md](upload-cleanup.md) and [integrations](../architecture/integrations.md).
+
+## Two layouts
+
+|                                  | S3-compatible store (local development, self-hosted stores)                                 | AWS S3                                                                                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `S3_ENDPOINT`                    | the store's address (`http://127.0.0.1:59000` locally, `http://storage:8333` in containers) | empty                                                                                                                                                                                                                  |
+| `S3_PUBLIC_ENDPOINT`             | the address browsers use, if different                                                      | empty                                                                                                                                                                                                                  |
+| `S3_REGION`                      | any (default `us-east-1`)                                                                   | the bucket's region (required)                                                                                                                                                                                         |
+| Addresses                        | path-style (`https://host/bucket/key`)                                                      | virtual-hosted (`https://<bucket>.s3.<region>.amazonaws.com/key`)                                                                                                                                                      |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | the store's keys                                                                            | access keys, or **empty** to use the AWS SDK's default credential chain, for example an instance role on EC2 through IMDSv2 (containers need the metadata hop limit 2); the SDK refreshes temporary credentials itself |
+| `S3_BUCKET`                      | `open-fieldwork` (default)                                                                  | the bucket's name (for example `shared-media` for a shared bucket)                                                                                                                                                     |
+| `S3_KEY_PREFIX`                  | empty                                                                                       | empty, or a prefix such as `open-fieldwork/` for a shared bucket                                                                                                                                                       |
+| `S3_MANAGE_BUCKET`               | `true` (default): the API creates a missing bucket and sets its upload CORS rule            | `false` (required with a prefix; create the bucket yourself)                                                                                                                                                           |
+
+Start-up refuses (the API stops with a `StorageConfigurationError` that names the setting, never a value): a public endpoint without an endpoint; an endpoint that is not plain http(s) or carries credentials; one key without the other; a malformed prefix; a prefix with bucket management on; no endpoint and a malformed or missing region. With neither an endpoint nor a region, storage is "not configured" and file routes answer 503.
+
+## The key prefix
+
+`S3_KEY_PREFIX` puts every object Open Fieldwork stores under one prefix of a shared bucket. Its form is one to four lower-case path segments, each ending in `/` (`open-fieldwork/`, `apps/open-fieldwork/`).
+
+- **Where it is applied.** In one place: a middleware on the API's S3 clients (`applyKeyPrefix`, the `initialize` step) rewrites the `Key` of every command the client sends **or signs**. `getSignedUrl` runs the client's middleware, so signed upload and download addresses carry the prefix too. Every file feature goes through `StorageService.s3()` or `StorageService.signer()`: client, job, property, note, quote and invoice attachments, item images, request-form images, checklist files, expense receipts, company logos, generated PDFs and ZIPs read from storage, sealing, upload cleanup and removals.
+- **The database keeps logical keys** (`<company>/<area>/<id>/<file>`), never the prefix, so rows do not change when a prefix is added and the prefix can differ per environment. Objects already stored must be moved under the prefix by the operator.
+- **Nothing can escape it.** Before any request, `objectKey()` refuses a key that is not a string, is empty or longer than 900 characters, starts with `/`, contains a backslash or a control character, has an empty, `.` or `..` segment, or already starts with the prefix (no double prefix). A refused key fails that operation (removal skips it) without contacting S3.
+- **No listing, copying or batch deletion.** The API sends only `PutObject`, `GetObject`, `HeadObject` and `DeleteObject` (plus `HeadBucket`, `CreateBucket` and `PutBucketCors` when it manages its own bucket, which a prefix forbids). It never lists a bucket, so it cannot find, and its cleanup cannot remove, another application's objects.
+
+## Browser uploads and downloads
+
+Browsers upload with a signed `PUT` (5 minutes) straight to the bucket, then the API checks the stored object; downloads are signed `GET` links (1 minute) opened directly. On AWS S3 the bucket's CORS configuration needs a rule for the web origin (`PUT`, headers `content-type` and `x-amz-*`, exposing `ETag`); for a shared bucket, add it to the existing rules. Downloads need no CORS rule. The bucket stays private. Addresses signed with role credentials include a session token and stop working when those credentials expire, which is far longer than the links live.
+
+## Permissions (AWS S3)
+
+`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/<prefix>*`, and `s3:ListBucket` on the bucket limited to that prefix (so a missing object answers 404, not 403). No bucket-level write permission is needed.
+
+## Verification
+
+- **Unit:** `apps/api/src/storage/storage-config.test.ts`: the settings and every refusal; the key rules (traversal, absolute, backslash, control characters, double prefix); the middleware on sent commands, on presigned path-style and virtual-hosted addresses, and the AWS layout without keys (settings with no credentials, so the client uses the SDK's default chain).
+- **Integration:** `tests/integration/storage-prefix.test.mjs` against the local S3-compatible store: a browser upload through the signed address lands under the prefix and nowhere else, the database keeps the logical key, the signed download reads it, the API's own reads and removals use the prefix, traversal keys are refused, deleting a key that names another application's object leaves that object untouched, and start-up refuses a prefix with bucket management on and a half key pair.
+- **Not covered by automated tests:** AWS S3 itself, instance roles, the bucket's region and CORS rule. Check these in your own environment.

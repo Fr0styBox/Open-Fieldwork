@@ -1,0 +1,130 @@
+# Open Fieldwork application containers. Use together with the root compose.yaml (database, storage, mail catcher):
+#
+#   docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --build --wait
+#   docker compose -f compose.yaml -f deploy/compose.app.yaml --profile bootstrap run --rm seed   # first administrator
+#
+# Values come from the root .env (see .env.example and docs/getting-started/self-hosting.md). Settings that differ
+# between your workstation and the containers use a DEPLOY_ prefix, so the same .env serves `pnpm dev` and Docker.
+# The web container publishes port 3100 on loopback only: put a TLS-terminating reverse proxy in front of it.
+services:
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    image: open-fieldwork-tools:local
+    environment:
+      DATABASE_URL: postgresql://open_fieldwork:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/open_fieldwork?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    image: open-fieldwork-api:local
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4100
+      DATABASE_URL: postgresql://open_fieldwork:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/open_fieldwork?schema=public
+      # The public address people use, for example https://fieldwork.your-company.example.
+      WEB_ORIGIN: ${DEPLOY_WEB_ORIGIN:-http://localhost:3100}
+      # The API's peer is the web container, which forwards the client address.
+      TRUSTED_PROXIES: ${DEPLOY_TRUSTED_PROXIES:-web}
+      S3_ENDPOINT: ${DEPLOY_S3_ENDPOINT:-http://storage:8333}
+      # Must be reachable from users' browsers (uploads and downloads use signed URLs).
+      S3_PUBLIC_ENDPOINT: ${DEPLOY_S3_PUBLIC_ENDPOINT:-http://localhost:59000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-open-fieldwork}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-open-fieldwork}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+      S3_MANAGE_BUCKET: ${DEPLOY_S3_MANAGE_BUCKET:-true}
+      # A shared bucket's prefix; it needs DEPLOY_S3_MANAGE_BUCKET=false.
+      S3_KEY_PREFIX: ${DEPLOY_S3_KEY_PREFIX:-}
+      UPLOAD_CLEANUP: ${DEPLOY_UPLOAD_CLEANUP:-on}
+      UPLOAD_PENDING_TTL_HOURS: ${DEPLOY_UPLOAD_PENDING_TTL_HOURS:-168}
+      # disabled (default) queues email without sending; smtp sends through your relay; ses uses the Amazon SES API;
+      # local delivers to the bundled Mailpit catcher only.
+      MAIL_MODE: ${DEPLOY_MAIL_MODE:-disabled}
+      SMTP_HOST: ${DEPLOY_SMTP_HOST:-mailpit}
+      SMTP_PORT: ${DEPLOY_SMTP_PORT:-1025}
+      SMTP_SECURE: ${DEPLOY_SMTP_SECURE:-starttls}
+      SMTP_USER: ${DEPLOY_SMTP_USER:-}
+      SMTP_PASSWORD: ${DEPLOY_SMTP_PASSWORD:-}
+      MAIL_FROM: ${DEPLOY_MAIL_FROM:-}
+      MAIL_SYSTEM_FROM: ${DEPLOY_MAIL_SYSTEM_FROM:-}
+      MAIL_ALLOWED_RECIPIENT_DOMAINS: ${DEPLOY_MAIL_ALLOWED_RECIPIENT_DOMAINS:-}
+      MAIL_SEND_FROM: ${DEPLOY_MAIL_SEND_FROM:-}
+      SES_REGION: ${DEPLOY_SES_REGION:-}
+      SES_FEEDBACK_TOPIC_ARNS: ${DEPLOY_SES_FEEDBACK_TOPIC_ARNS:-}
+      # `pnpm setup:env` generates one; without it two-step sign-in is unavailable.
+      MFA_ENCRYPTION_KEY: ${DEPLOY_MFA_ENCRYPTION_KEY:-${MFA_ENCRYPTION_KEY:-}}
+      # Maps: off unless google is set with both keys; fake is refused in production.
+      MAPS_MODE: ${DEPLOY_MAPS_MODE:-off}
+      GOOGLE_MAPS_SERVER_KEY: ${DEPLOY_GOOGLE_MAPS_SERVER_KEY:-}
+      GOOGLE_MAPS_BROWSER_KEY: ${DEPLOY_GOOGLE_MAPS_BROWSER_KEY:-}
+      GOOGLE_MAPS_MAP_ID: ${DEPLOY_GOOGLE_MAPS_MAP_ID:-}
+      # Online payments: off (no real provider adapter is included); simulated is refused in production.
+      PAYMENTS_MODE: ${DEPLOY_PAYMENTS_MODE:-off}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        API_INTERNAL_URL: http://api:4100
+    image: open-fieldwork-web:local
+    init: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - '127.0.0.1:${DEPLOY_WEB_PORT:-3100}:3100'
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4100
+    depends_on:
+      api:
+        condition: service_healthy
+
+  seed:
+    profiles: [bootstrap]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    image: open-fieldwork-tools:local
+    command: [pnpm, --filter, '@open-fieldwork/database', seed]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://open_fieldwork:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/open_fieldwork?schema=public
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@open-fieldwork.local}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD}
+      BOOTSTRAP_COMPANY_NAME: ${BOOTSTRAP_COMPANY_NAME:-My Company}
+      BOOTSTRAP_CURRENCY: ${BOOTSTRAP_CURRENCY:-USD}
+      BOOTSTRAP_TIME_ZONE: ${BOOTSTRAP_TIME_ZONE:-UTC}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'

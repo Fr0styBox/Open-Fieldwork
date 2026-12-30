@@ -1,0 +1,22 @@
+[
+  { "name": "bug", "color": "d73a4a", "description": "Something does not work as documented" },
+  { "name": "enhancement", "color": "a2eeef", "description": "A new capability or an improvement" },
+  { "name": "documentation", "color": "0075ca", "description": "Guides, reference pages or code comments" },
+  { "name": "question", "color": "d876e3", "description": "Someone needs an answer" },
+  { "name": "security", "color": "b60205", "description": "Hardening; report vulnerabilities privately instead" },
+  { "name": "breaking", "color": "e11d21", "description": "Operators or API users must change something" },
+  { "name": "dependencies", "color": "0366d6", "description": "Updates of packages, images or actions" },
+  { "name": "good first issue", "color": "7057ff", "description": "Small, well described and good for a newcomer" },
+  { "name": "help wanted", "color": "008672", "description": "Ready to be picked up by anyone" },
+  { "name": "needs-triage", "color": "ededed", "description": "A maintainer has not looked at it yet" },
+  { "name": "needs-info", "color": "fbca04", "description": "Waiting for more information from the reporter" },
+  { "name": "blocked", "color": "c5def5", "description": "Waiting for something else to happen first" },
+  { "name": "wontfix", "color": "ffffff", "description": "Out of scope, with the reason in the issue" },
+  { "name": "duplicate", "color": "cfd3d7", "description": "Already covered by another issue" },
+  { "name": "skip-changelog", "color": "ededed", "description": "Leave out of the generated release notes" },
+  { "name": "area: api", "color": "bfd4f2", "description": "apps/api, the NestJS API" },
+  { "name": "area: web", "color": "bfdadc", "description": "apps/web, the Next.js web app" },
+  { "name": "area: database", "color": "d4c5f9", "description": "packages/database, the schema and migrations" },
+  { "name": "area: deployment", "color": "fef2c0", "description": "Docker, configuration and upgrades" },
+  { "name": "area: tooling", "color": "f9d0c4", "description": "Scripts, tests and CI" }
+]

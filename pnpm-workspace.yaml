@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+overrides:
+  '@prisma/config>deepmerge-ts': 8.0.0
+  '@nestjs/swagger>js-yaml': 5.4.2
+  # Security fixes ahead of the framework releases that pick them up (pnpm audit, 2026-12).
+  'body-parser@>=2.0.0 <2.4.0': 2.4.0
+  'multer@>=2.0.0 <2.5.0': 2.5.0
+  'qs@>=6.7.0 <=6.16.0': 6.16.2
+  '@prisma/config>effect': 3.22.1
+  'semver@>=7.0.0 <7.8.6': 7.8.6
+allowBuilds:
+  '@scarf/scarf': false
+  '@nestjs/core': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

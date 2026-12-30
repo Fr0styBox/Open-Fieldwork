@@ -1,0 +1,210 @@
+// node --env-file=.env tests/migrations/email-templates.mjs
+// A populated upgrade in one exactly named disposable local database, never the main database.
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const connection = new URL(process.env.DATABASE_URL ?? '');
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(connection.hostname));
+assert.equal(connection.protocol, 'postgresql:');
+const container = process.env.MIGRATION_TEST_CONTAINER ?? 'open-fieldwork-postgres-1';
+const username = decodeURIComponent(connection.username);
+assert.match(container, /^[A-Za-z0-9][A-Za-z0-9_.-]*$/);
+assert.match(username, /^[A-Za-z_][A-Za-z0-9_]*$/);
+const database = `fieldwork_migration_email_templates_${Date.now()}_${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+const exactName = /^fieldwork_migration_email_templates_\d{13}_[a-f0-9]{8}$/;
+assert.match(database, exactName);
+assert.ok(database.length <= 63);
+const dir = resolve(root, 'packages/database/prisma/migrations');
+const migrations = readdirSync(dir)
+  .filter((name) => /^\d{12}_/.test(name))
+  .sort();
+const target = migrations.indexOf('202610180085_email_templates');
+assert.equal(target, 84, 'Expected migrations 001–084 before 085');
+const sha = (value) => createHash('sha256').update(value).digest('hex');
+const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
+function sql(text, db = database, failure = false) {
+  assert.ok(db === 'postgres' || db === database);
+  const result = spawnSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      container,
+      'psql',
+      '-X',
+      '-q',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-v',
+      'VERBOSITY=verbose',
+      '-U',
+      username,
+      '-d',
+      db,
+    ],
+    { input: text, encoding: 'utf8' },
+  );
+  if (failure) {
+    assert.notEqual(result.status, 0, 'Expected database invariant rejection');
+    return result.stderr;
+  }
+  if (result.error || result.status !== 0) throw new Error((result.error?.message ?? result.stderr).slice(0, 1800));
+  return result.stdout.trim();
+}
+const data = (text) => JSON.parse(sql(text));
+const evidence = {
+  checkedAt: new Date().toISOString(),
+  command: 'node --env-file=.env tests/migrations/email-templates.mjs',
+  migration: migrations[target],
+  method:
+    'Apply 001–084; populate two companies with administrators; apply 085; check no template exists and companies and users are unchanged; store a quote and an invoice template; try invalid kinds, subjects, messages, editors and duplicates',
+  migrationSha256: {},
+  checks: [],
+};
+let created = false,
+  failure;
+try {
+  assert.equal(sql(`SELECT count(*) FROM pg_database WHERE datname=${quote(database)};`, 'postgres'), '0');
+  sql(`CREATE DATABASE ${identifier(database)};`, 'postgres');
+  created = true;
+  evidence.postgresqlVersion = sql('SHOW server_version;');
+  const apply = (name) => {
+    const source = readFileSync(resolve(dir, name, 'migration.sql'), 'utf8');
+    sql(source);
+    evidence.migrationSha256[name] = sha(source);
+  };
+  migrations.slice(0, target).forEach(apply);
+  sql(`BEGIN;
+    INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Templates fixture A','Asia/Kolkata'),('co-b','Templates fixture B','Asia/Kolkata');
+    INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','templates-a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','templates-b@example.invalid','Admin B','x','ADMIN');
+    COMMIT;`);
+  const rows = () =>
+    data(
+      `SELECT jsonb_build_object('companies', (SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY id) FROM "Company"), 'users', (SELECT jsonb_agg(jsonb_build_object('id', id, 'companyId', "companyId", 'role', role) ORDER BY id) FROM "User"));`,
+    );
+  const before = rows();
+  apply(migrations[target]);
+  assert.deepEqual(rows(), before, 'Migration 085 changes no company or user');
+  assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '0');
+  evidence.preservedRows = { Company: before.companies.length, User: before.users.length };
+  evidence.checks.push(
+    'Companies and users are unchanged and no template exists, so every company keeps the built-in messages',
+  );
+  const row = (values = {}) => {
+    const item = {
+      companyId: 'co-a',
+      kind: 'QUOTE',
+      subject: 'Quote #{{document_number}}',
+      body: 'Hi {{client_name}}',
+      updatedById: 'u-a',
+      ...values,
+    };
+    const columns = Object.keys(item);
+    return `INSERT INTO "EmailTemplate" (${columns.map(identifier).join(',')}) VALUES (${columns.map((key) => quote(item[key])).join(',')});`;
+  };
+  sql(
+    row() +
+      row({ kind: 'INVOICE', subject: 'Invoice #{{document_number}}', body: 'You owe {{balance}}' }) +
+      row({ companyId: 'co-b', updatedById: 'u-b' }),
+  );
+  assert.equal(
+    sql(`SELECT string_agg("companyId" || ':' || kind, ',' ORDER BY "companyId", kind) FROM "EmailTemplate";`),
+    'co-a:INVOICE,co-a:QUOTE,co-b:QUOTE',
+  );
+  evidence.checks.push('Each company stores one quote and one invoice template');
+  const rejected = [];
+  const reject = (label, statement, expected) => {
+    let output;
+    try {
+      output = sql(statement, database, true);
+    } catch (error) {
+      throw new Error(`${label}: ${error.message}`);
+    }
+    assert.ok(expected.test(output), `${label}: unexpected rejection ${output.slice(0, 700)}`);
+    rejected.push({
+      label,
+      sqlState: output.match(/ERROR:\s+(\w{5}):/)?.[1] ?? null,
+      reason: output.match(/ERROR:\s+\w{5}:\s+([^\n]+)/)?.[1]?.slice(0, 200) ?? null,
+    });
+  };
+  reject(
+    'an unknown kind',
+    row({ companyId: 'co-b', kind: 'RECEIPT', updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'a two-line subject',
+    row({ companyId: 'co-b', kind: 'INVOICE', subject: 'Line one\nline two', updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'a blank subject',
+    row({ companyId: 'co-b', kind: 'INVOICE', subject: '   ', updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'a subject over 200 characters',
+    row({ companyId: 'co-b', kind: 'INVOICE', subject: 'x'.repeat(201), updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'a blank message',
+    row({ companyId: 'co-b', kind: 'INVOICE', body: '  ', updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'a message over 5000 characters',
+    row({ companyId: 'co-b', kind: 'INVOICE', body: 'y'.repeat(5001), updatedById: 'u-b' }),
+    /EmailTemplate_content_check/,
+  );
+  reject(
+    'an editor from another company',
+    row({ companyId: 'co-b', kind: 'INVOICE', updatedById: 'u-a' }),
+    /EmailTemplate_editor_scope_fkey/,
+  );
+  reject('a second quote template for a company', row(), /EmailTemplate_pkey/);
+  reject(
+    'an unknown company',
+    row({ companyId: 'co-z', updatedById: 'u-a' }),
+    /EmailTemplate_company_fkey|EmailTemplate_editor_scope_fkey/,
+  );
+  evidence.rejectedMutations = rejected;
+  assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '3', 'refused writes add nothing');
+  evidence.checks.push(
+    `${rejected.length} mutations rejected: an unknown kind, a two-line, blank or too long subject, a blank or too long message, an editor from another company, a duplicate and an unknown company`,
+  );
+  evidence.status = 'PASS';
+} catch (error) {
+  failure = error;
+  evidence.status = 'FAIL';
+  evidence.error = String(error.message ?? error).slice(0, 1800);
+} finally {
+  if (created) {
+    try {
+      assert.match(database, exactName);
+      sql(`DROP DATABASE ${identifier(database)} WITH (FORCE);`, 'postgres');
+      assert.equal(sql(`SELECT count(*) FROM pg_database WHERE datname=${quote(database)};`, 'postgres'), '0');
+      evidence.cleanup = 'EXACT_DATABASE_DROPPED_AND_ABSENCE_VERIFIED';
+    } catch (error) {
+      evidence.cleanup = 'FAILED';
+      evidence.status = 'FAIL';
+      evidence.cleanupError = String(error.message).slice(0, 1000);
+      failure ??= error;
+    }
+  } else evidence.cleanup = 'DATABASE_NOT_CREATED';
+  evidence.completedAt = new Date().toISOString();
+  const output = resolve(root, 'test-results/evidence/email-templates-migration.json');
+  mkdirSync(dirname(output), { recursive: true });
+  writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
+}
+if (failure) {
+  console.error(`Email templates migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  process.exitCode = 1;
+} else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

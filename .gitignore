@@ -1,0 +1,52 @@
+# Dependencies and build output
+node_modules/
+.next/
+.turbo/
+dist/
+coverage/
+*.tsbuildinfo
+# Written by Next.js; it differs between "next dev" and "next build".
+next-env.d.ts
+
+# Local configuration holds generated credentials; only the example is tracked.
+.env
+.env.*
+!.env.example
+
+# Certificates, private keys and credential files never belong in the repository.
+*.key
+*.pem
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+.npmrc.local
+credentials*.json
+service-account*.json
+
+# Database dumps and backups can hold customer data.
+backups/
+*.dump
+*.sql.gz
+
+# Test reports, logs and scratch output
+test-results/
+playwright-report/
+output/
+tmp/
+.run/
+*.log
+
+# Personal editor, operating system and AI assistant settings
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.claude/
+.cursor/
+.aider*
+CLAUDE.local.md

@@ -1,0 +1,17 @@
+# Generated or vendored
+node_modules/
+.next/
+.turbo/
+dist/
+coverage/
+test-results/
+pnpm-lock.yaml
+apps/web/next-env.d.ts
+apps/api/assets/
+
+# Applied migrations are immutable (scripts/check-migrations.mjs); never reformat them.
+packages/database/prisma/migrations/
+
+# Verbatim legal and community texts
+LICENSE
+CODE_OF_CONDUCT.md

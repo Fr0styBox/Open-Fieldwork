@@ -1,0 +1,2836 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  ADMIN
+  OFFICE
+  FIELD
+}
+enum RequestStatus {
+  NEW
+  ASSESSMENT
+  ASSESSMENT_COMPLETED
+  CONVERTED
+  ARCHIVED
+}
+enum QuoteStatus {
+  DRAFT
+  AWAITING_RESPONSE
+  CHANGES_REQUESTED
+  APPROVED
+  CONVERTED
+  ARCHIVED
+}
+enum JobStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+enum VisitStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+  BAD_DEBT
+}
+enum BillingBasis {
+  MANUAL
+  PER_VISIT
+  FIXED_PERIOD
+}
+model Company {
+  id String @id @default(cuid())
+  pipelineCustomStages PipelineCustomStage[]
+  pipelinePlacements PipelinePlacement[]
+  name String
+  email String?
+  phone String?
+  address String?
+  currency String @default("INR")
+  timeZone String @default("Asia/Kolkata")
+  taxBps Int @default(0)
+  nextQuote Int @default(1)
+  nextJob Int @default(1)
+  nextInvoice Int @default(1)
+  /// Team member who receives quote replies (approvals and change requests); null = active administrators.
+  /// SQL key keeps it in the company.
+  quoteReplyUserId String?
+  /// Default contract/disclaimer for new quotes ("Client document settings").
+  quoteDisclaimer String?
+  /// Client Document Settings: "Estimate" wording for quotes in the client hub, PDFs
+  /// and emails; the client-view defaults new quotes and invoices start from; the quote deposit language; the job
+  /// signature line; and the invoice late stamp, account balance and paid date.
+  quoteAsEstimate Boolean @default(false)
+  quoteShowQuantities Boolean @default(true)
+  quoteShowUnitPrices Boolean @default(true)
+  quoteShowLineTotals Boolean @default(true)
+  quoteShowTotals Boolean @default(true)
+  quoteShowSignatureLine Boolean @default(false)
+  quoteDepositText String?
+  jobShowSignatureLine Boolean @default(false)
+  invoiceShowQuantities Boolean @default(true)
+  invoiceShowUnitPrices Boolean @default(true)
+  invoiceShowLineTotals Boolean @default(true)
+  invoiceShowLateStamp Boolean @default(false)
+  invoiceShowAccountBalance Boolean @default(false)
+  invoiceShowPaidDate Boolean @default(false)
+  /// Invoices: a tear-off return payment stub, sized for a #8 envelope, on invoices with a balance.
+  invoicePaymentStub Boolean @default(false)
+  /// Set a job profit alert: the account-wide minimum profit margin for one-off jobs, in basis points
+  /// (1–10000); null = off. profitDigestSentAt is when the last daily digest went to administrators.
+  profitAlertBps Int?
+  profitDigestSentAt DateTime?
+  profitFlags JobProfitFlag[]
+  /// Chemical tracking: turned on in work settings; the company license number printed on treatment records.
+  chemicalTrackingEnabled Boolean @default(false)
+  /// Job Follow-ups: a follow-up email when a job is closed, whether it asks the survey
+  /// question, and the question (one line, 1-200 characters).
+  jobFollowUpAuto Boolean @default(false)
+  jobFollowUpSurvey Boolean @default(true)
+  jobFollowUpQuestion String @default("How likely are you to recommend us to a friend or colleague?")
+  emailReplyTo EmailReplyTo[]
+  sentEmails SentEmail[]
+  chemicalLicenseNo String?
+  chemicals Chemical[]
+  tankMixtures TankMixture[]
+  chemicalTreatments ChemicalTreatment[]
+  /// Sales pipeline tasks.
+  opportunityTasks OpportunityTask[]
+  /// Custom automation rules and what they did.
+  automationRules AutomationRule[]
+  automationRuns AutomationRun[]
+  /// Online request forms.
+  requestForms RequestForm[]
+  /// The service area as postal codes; `411*` covers every code starting 411. Stored upper case
+  /// without spaces. Forms that accept only clients in the area check the submitted postal code against it.
+  serviceAreaCodes String[] @default([])
+  /// Public website, a private address (hidden from client documents and the portal), weekly business
+  /// hours (JSON per weekday, null = not set) with portal visibility, and the tax registration printed on invoices.
+  website String?
+  keepAddressPrivate Boolean @default(false)
+  businessHours Json?
+  showBusinessHours Boolean @default(false)
+  taxRegistrationName String?
+  taxRegistrationNumber String?
+  /// Country sets the currency: ISO 3166-1 alpha-2; null until chosen.
+  country String?
+  /// Quotes and Invoices tabs, required signatures, change requests, appointment times.
+  portalQuotesInvoicesMenu Boolean @default(true)
+  portalRequireSignature Boolean @default(true)
+  portalChangeRequests Boolean @default(true)
+  portalAppointmentTimes Boolean @default(true)
+  /// Online payments (migration 102, docs/features/payments.md): clients may pay invoices online in the client hub when the deployment has a
+  /// payment provider. Off by default; administrators choose.
+  acceptOnlinePayments Boolean @default(false)
+  /// The public client hub sign-in page /client-hub/<key>; administrators can replace it.
+  clientHubKey String @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
+  /// Regional display; null = automatic. dateFormat MDY|DMY, timeFormat 12|24.
+  dateFormat String?
+  timeFormat String?
+  /// The default named tax (a rate or a group) for new quotes, jobs and invoices; taxBps mirrors its rate.
+  defaultTaxId String?
+  defaultTax Tax? @relation("CompanyDefaultTax", fields:[defaultTaxId], references:[id])
+  /// Business Profile: brand colors as #RRGGBB, the PDF header color (null =
+  /// the main brand color), the logo size on PDFs, which contact details the PDF header shows, and the current logo.
+  brandColor String?
+  accentColor String?
+  documentHeaderColor String?
+  logoSize String @default("MEDIUM")
+  pdfShowCompanyPhone Boolean @default(true)
+  pdfShowCompanyEmail Boolean @default(true)
+  pdfShowWebsite Boolean @default(true)
+  pdfShowClientPhone Boolean @default(true)
+  /// Style: the PDF header layout (Basic, Compact, or a #10 window envelope), its style and the footer text size.
+  documentHeaderLayout String @default("BASIC")
+  documentHeaderStyle String @default("CLEAN")
+  documentFooterSize String @default("SMALL")
+  /// Style: the client's custom fields under the client in the PDF header.
+  pdfShowClientCustomFields Boolean @default(false)
+  logoId String? @unique
+  logo CompanyLogo? @relation("CompanyCurrentLogo", fields:[logoId], references:[id])
+  logos CompanyLogo[] @relation("CompanyLogos")
+  itemImages ItemImage[]
+  taxes Tax[] @relation("CompanyTaxes")
+  createdAt DateTime @default(now())
+  users User[]
+  passwordResets PasswordReset[]
+  clients Client[]
+  clientContacts ClientContact[]
+  clientTags ClientTag[]
+  tags Tag[]
+  leadSources LeadSource[]
+  properties Property[]
+  requests ServiceRequest[]
+  assessments RequestAssessment[]
+  quotes Quote[]
+  jobs Job[]
+  visits Visit[]
+  invoices Invoice[]
+  invoiceVisits InvoiceVisit[]
+  payments Payment[]
+  paymentRefunds PaymentRefund[]
+  onlinePayments OnlinePayment[]
+  timeWaypoints TimeWaypoint[]
+  depositRefunds DepositRefund[]
+  quoteTemplates QuoteTemplate[]
+  customFields CustomField[]
+  revenueGoals RevenueGoal[]
+  jobInstallments JobInstallment[]
+  quoteInstallments QuoteInstallment[]
+  crews Crew[]
+  customFieldValues CustomFieldValue[]
+  clientPayments ClientPayment[]
+  clientInitialBalances ClientInitialBalance[]
+  scheduleTasks ScheduleTask[]
+  scheduleEvents ScheduleEvent[]
+  paymentTerms PaymentTerm[]
+  products Product[]
+  expenses Expense[]
+  expenseCodes ExpenseCode[]
+  expenseReceipts ExpenseReceipt[]
+  expenseMutations ExpenseMutation[]
+  payrollBatches PayrollBatch[]
+  timeEntries TimeEntry[]
+  audits AuditLog[]
+  outbox OutboxEvent[]
+  notes Note[]
+  checklistItems ChecklistItem[]
+  portalAccess PortalAccess[]
+  attachments Attachment[]
+  timeCategories TimeCategory[]
+  timeSettings TimeSettings?
+  timeMutations TimeMutation[]
+  checklistTemplates ChecklistTemplate[]
+  checklistRevisions ChecklistTemplateRevision[]
+  checklistBindings JobChecklistBinding[]
+  checklistInstances ChecklistInstance[]
+  checklistSubmissions ChecklistSubmission[]
+  checklistAssets ChecklistAsset[]
+  checklistEmails ChecklistEmail[]
+  reminderSettings ReminderSettings?
+  reminderEpisodes ReminderEpisode[]
+  reminderOccurrences ReminderOccurrence[]
+  reminderAttempts ReminderAttempt[]
+  reminderMutations ReminderMutation[]
+  invoicingSettings InvoicingSettings?
+  invoicingPlans JobInvoicingPlan[]
+  invoicingReminders InvoicingReminder[]
+  invoicingMutations InvoicingMutation[]
+  invoiceJobs InvoiceJob[]
+  invoiceCharges InvoiceCharge[]
+  invoiceBatches InvoiceBatch[]
+  invoicingLinks InvoicingReminderInvoice[]
+  invoiceDeliveries InvoiceDelivery[]
+  invoiceDeliveryItems InvoiceDeliveryItem[]
+  invoiceVisitReleases InvoiceVisitRelease[]
+  deposits Deposit[]
+  depositApplications DepositApplication[]
+  quoteVersions QuoteVersion[]
+  appointmentReminderSettings AppointmentReminderSettings?
+  appointmentReminders AppointmentReminder[]
+  requestFormImages RequestFormImage[]
+  invoiceCollectionClosures InvoiceCollectionClosure[]
+  legalDocumentVersions LegalDocumentVersion[]
+  legalAcknowledgments LegalAcknowledgment[]
+  emailFeedbackEvents EmailFeedbackEvent[]
+  emailSuppressions EmailSuppression[]
+}
+model User {
+  id String @id @default(cuid())
+  scheduleTaskAssignments ScheduleTaskAssignment[]
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  email String @unique
+  name String
+  passwordHash String
+  role Role @default(FIELD)
+  active Boolean @default(true)
+  hourlyCostCents Int @default(0)
+  /// The applicator license number for chemical treatment records.
+  chemicalLicenseNo String?
+  /// When this member can be booked online, { mon..sun: { open, close } | null }; null follows the
+  /// company business hours.
+  bookingHours Json?
+  bookableForms RequestFormBookable[]
+  appliedTreatments ChemicalTreatment[] @relation("ChemicalApplicator")
+  /// office-user permission settings (null = manager preset); SQL checks keys, values and permission dependencies.
+  permissions Json?
+  /// Personalize your schedule: this person's schedule settings (null = defaults); SQL checks keys and values.
+  scheduleSettings Json?
+  /// Customize Feed: activity feed types this person hides; SQL checks the names.
+  activityFeedHidden String[] @default([])
+  /// When this person last opened the activity feed; newer entries mark the bell.
+  activityFeedSeenAt DateTime?
+  createdAt DateTime @default(now())
+  sessions Session[]
+  /// Password reset requests for this person, and the ones this administrator sent to others.
+  passwordResets PasswordReset[] @relation("PasswordResetUser")
+  requestedPasswordResets PasswordReset[] @relation("PasswordResetRequester")
+  /// Optional authenticator-app MFA (off unless this row has an enrolled secret).
+  mfa UserMfa?
+  mfaRecoveryCodes MfaRecoveryCode[]
+  mfaChallenges MfaChallenge[]
+  pipelinePlacements PipelinePlacement[]
+  assignments VisitAssignment[]
+  assessmentAssignments AssessmentAssignment[]
+  /// The crew this team member belongs to (at most one).
+  crewMembership CrewMember?
+  timeEntries TimeEntry[]
+  audits AuditLog[]
+  checklistSubmissions ChecklistSubmission[]
+  createdExpenses Expense[] @relation("ExpenseCreatedBy")
+  reimbursableExpenses Expense[] @relation("ExpenseRecipient")
+  paidExpenses Expense[] @relation("ExpensePaidBy")
+  payrollBatches PayrollBatch[]
+  recordedClientPayments ClientPayment[]
+  salesQuotes Quote[] @relation("QuoteSalesperson")
+  /// Requests this team member sells, and the pipeline tasks they own.
+  salesRequests ServiceRequest[] @relation("RequestSalesperson")
+  ownedTasks OpportunityTask[] @relation("OpportunityTaskOwner")
+  salesJobs Job[] @relation("JobSalesperson")
+  salesInvoices Invoice[] @relation("InvoiceSalesperson")
+  completedVisits Visit[] @relation("VisitCompletedBy")
+  collectionClosuresClosed InvoiceCollectionClosure[] @relation("CollectionClosureClosedBy")
+  collectionClosuresReopened InvoiceCollectionClosure[] @relation("CollectionClosureReopenedBy")
+  legalDocumentsCreated LegalDocumentVersion[] @relation("LegalDocumentCreatedBy")
+  legalDocumentsUpdated LegalDocumentVersion[] @relation("LegalDocumentUpdatedBy")
+  legalDocumentsPublished LegalDocumentVersion[] @relation("LegalDocumentPublishedBy")
+  emailSuppressionsLifted EmailSuppression[] @relation("EmailSuppressionLiftedBy")
+  @@index([companyId])
+}
+model Session {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
+/// A password reset request. The emailed link's token exists only in the email; the row keeps its
+/// SHA-256 hash, set when the email is composed. One open request per person: a newer one or a completed reset revokes
+/// the rest. requestedById is the administrator who sent it, or null when the person asked themselves.
+model PasswordReset {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  userId String
+  user User @relation("PasswordResetUser", fields:[userId],references:[id],onDelete:Cascade)
+  requestedById String?
+  requestedBy User? @relation("PasswordResetRequester", fields:[requestedById],references:[id],onDelete:SetNull)
+  tokenHash String? @unique
+  requestedAt DateTime @default(now())
+  expiresAt DateTime
+  /// When the current link was made for an email (a retried email gets a new link).
+  tokenIssuedAt DateTime?
+  usedAt DateTime?
+  revokedAt DateTime?
+  @@index([userId, requestedAt])
+}
+/// A person's authenticator-app MFA. secretSealed (AES-256-GCM, apps/api/src/auth/mfa-policy.ts) and
+/// enabledAt are set together when MFA is on; pendingSecretSealed is an enrollment waiting for its first code.
+/// lastUsedStep keeps any code from being accepted twice.
+model UserMfa {
+  userId String @id
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  companyId String
+  secretSealed String?
+  enabledAt DateTime?
+  lastUsedStep Int?
+  pendingSecretSealed String?
+  pendingExpiresAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+/// single-use recovery codes, stored as SHA-256 hashes.
+model MfaRecoveryCode {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  codeHash String
+  createdAt DateTime @default(now())
+  usedAt DateTime?
+  @@unique([userId, codeHash])
+}
+/// The code step of a sign-in after the password was right; only the token's hash is kept.
+model MfaChallenge {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  tokenHash String @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  attempts Int @default(0)
+  usedAt DateTime?
+  @@index([userId, createdAt])
+}
+model Client {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  /// The primary contact's title (MR, MS, MRS, MISS, DR), first and last name and company
+  /// name; with any part, name is the name they make (Client_name_parts_check). companyNamePrimary marks a commercial client.
+  title String?
+  firstName String?
+  lastName String?
+  companyName String?
+  companyNamePrimary Boolean @default(false)
+  email String?
+  phone String?
+  /// The types of the first phone and email, whether that phone receives messages (stored
+  /// only), and the client's other phones [{number,type,receivesMessages}] and emails [{address,type}], at most ten each
+  /// (Client_contact_methods_check).
+  phoneType String @default("MAIN")
+  phoneReceivesMessages Boolean @default(false)
+  emailType String @default("MAIN")
+  otherPhones Json @default("[]")
+  otherEmails Json @default("[]")
+  /// The client's own payment term key; null follows the company default for its kind.
+  paymentTermKey String?
+  billingAddress String?
+  notes String?
+  archived Boolean @default(false)
+  quoteFollowupsEnabled Boolean @default(true)
+  invoiceRemindersEnabled Boolean @default(true)
+  /// Upcoming assessment and visit reminders.
+  appointmentRemindersEnabled Boolean @default(true)
+  /// Job closure follow-ups: off stops job follow-ups to the client's own address.
+  jobFollowUpsEnabled Boolean @default(true)
+  archivedAt DateTime?
+  /// The UTM tags of the request or booking link that created the client (first touch; Client_utm_check).
+  utmSource String?
+  utmMedium String?
+  utmCampaign String?
+  utmTerm String?
+  utmContent String?
+  leadSourceId String?
+  leadSource LeadSource? @relation(fields:[leadSourceId],references:[id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  properties Property[]
+  requests ServiceRequest[]
+  quotes Quote[]
+  jobs Job[]
+  invoices Invoice[]
+  deposits Deposit[]
+  clientPayments ClientPayment[]
+  onlinePayments OnlinePayment[]
+  initialBalances ClientInitialBalance[]
+  scheduleTasks ScheduleTask[]
+  chemicalTreatments ChemicalTreatment[]
+  portalAccess PortalAccess[]
+  legalAcknowledgments LegalAcknowledgment[]
+  contacts ClientContact[]
+  /// Files and media: files staff upload to the client profile.
+  attachments Attachment[]
+  tagLinks ClientTag[]
+  /// Internal notes on the client.
+  recordNotes Note[]
+  @@index([companyId,name])
+  @@index([companyId,archived,leadSourceId])
+}
+model ClientContact {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  name String
+  role String?
+  email String?
+  phone String?
+  isBillingContact Boolean @default(false)
+  quoteFollowupsEnabled Boolean @default(true)
+  invoiceRemindersEnabled Boolean @default(true)
+  appointmentRemindersEnabled Boolean @default(true)
+  /// Off stops job follow-ups to this contact.
+  jobFollowUpsEnabled Boolean @default(true)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  properties ContactProperty[]
+  @@index([companyId,clientId,active])
+}
+model ContactProperty {
+  contactId String
+  contact ClientContact @relation(fields:[contactId],references:[id],onDelete:Cascade)
+  propertyId String
+  property Property @relation(fields:[propertyId],references:[id],onDelete:Restrict)
+  @@id([contactId,propertyId])
+  @@index([propertyId])
+}
+model Tag {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  normalizedName String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  clients ClientTag[]
+  /// Automation rules that add this tag.
+  automationRules AutomationRule[]
+  @@unique([companyId,normalizedName])
+}
+model ClientTag {
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Cascade)
+  tagId String
+  tag Tag @relation(fields:[tagId],references:[id],onDelete:Restrict)
+  @@id([clientId,tagId])
+  @@index([companyId,tagId])
+}
+model LeadSource {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  normalizedName String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  clients Client[]
+  @@unique([companyId,normalizedName])
+}
+model Property {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  name String
+  address String
+  city String?
+  postalCode String?
+  accessNotes String?
+  /// A custom tax for this property; null follows the company default.
+  taxId String?
+  tax Tax? @relation(fields:[taxId], references:[id])
+  /// MANUAL pins are the company's own; GEOCODED coordinates
+  /// and NOT_FOUND lookups come from the maps provider and are deleted after 30 days. SQL keeps the five consistent and
+  /// clears them when the address, city or postal code changes.
+  latitude Float?
+  longitude Float?
+  locationSource String?
+  locatedAt DateTime?
+  locationPlaceId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contacts ContactProperty[]
+  requests ServiceRequest[]
+  quotes Quote[]
+  jobs Job[]
+  invoices Invoice[]
+  chemicalTreatments ChemicalTreatment[]
+  @@index([companyId,clientId])
+  @@index([locationSource,locatedAt])
+}
+model ServiceRequest {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  propertyId String?
+  property Property? @relation(fields:[propertyId],references:[id])
+  title String
+  description String?
+  status RequestStatus @default(NEW)
+  fromPortal Boolean @default(false)
+  requestedAt DateTime?
+  convertedQuoteId String? @unique
+  convertedJobId String? @unique
+  assessment RequestAssessment?
+  /// Sales Pipeline: the salesperson (carried to the quote or job it converts to), a lost outcome (the
+  /// request is archived; SQL keeps the pair and the scope), and the opportunity's tasks.
+  salespersonId String?
+  salesperson User? @relation("RequestSalesperson", fields:[salespersonId], references:[id])
+  lostAt DateTime?
+  lostReason String?
+  lostById String?
+  tasks OpportunityTask[]
+  /// Where the opportunity was placed by hand.
+  pipelinePlacement PipelinePlacement?
+  /// Internal notes on the request.
+  recordNotes Note[]
+  /// A request submitted through an online form keeps the form (cleared if the form is deleted), every
+  /// question and answer as asked, the consent choice and the submission key that makes a double submit one request.
+  formId String?
+  form RequestForm? @relation(fields:[formId],references:[id],onDelete:SetNull)
+  answers Json?
+  consentGiven Boolean?
+  submissionKey String?
+  /// Booked online through a booking form; a pending booking holds its assessment time until staff
+  /// accept it (approvedAt/approvedById) or decline it (the request is marked lost).
+  bookedAt DateTime?
+  approvalPending Boolean @default(false)
+  approvedAt DateTime?
+  approvedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  /// The images its form submission included.
+  formImages RequestFormImage[]
+  @@index([companyId,status])
+}
+model Quote {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  number Int
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  propertyId String?
+  property Property? @relation(fields:[propertyId],references:[id])
+  title String
+  description String?
+  status QuoteStatus @default(DRAFT)
+  taxBps Int @default(0)
+  /// The named tax applied (a snapshot); components list each rate of a group. Null = a custom rate.
+  taxName String?
+  taxComponents Json?
+  discountCents Int @default(0)
+  /// A percentage discount in basis points (1-10000); discountCents is that share of the subtotal. Null = a fixed amount.
+  discountBps Int?
+  subtotalCents Int
+  taxCents Int
+  totalCents Int
+  dueAt DateTime?
+  sentAt DateTime?
+  approvedAt DateTime?
+  /// The client's latest change request from the portal.
+  changeRequest String?
+  changesRequestedAt DateTime?
+  /// Who sold the work (carried to the job and its invoices), the client message and the
+  /// contract/disclaimer shown to the client, and what the client view shows.
+  salespersonId String?
+  salesperson User? @relation("QuoteSalesperson", fields:[salespersonId], references:[id])
+  /// A lost outcome (the quote is archived) and the opportunity's tasks.
+  lostAt DateTime?
+  lostReason String?
+  lostById String?
+  tasks OpportunityTask[]
+  /// Where the opportunity was placed by hand.
+  pipelinePlacement PipelinePlacement?
+  clientMessage String?
+  disclaimer String?
+  showQuantities Boolean @default(true)
+  showUnitPrices Boolean @default(true)
+  showLineTotals Boolean @default(true)
+  showTotals Boolean @default(true)
+  /// A client signature line on the quote PDF.
+  showSignatureLine Boolean @default(false)
+  // Required deposit: NONE, FIXED (depositValue in cents) or PERCENT (depositValue in basis points of the
+  // total); depositCents is the amount currently required.
+  depositKind String @default("NONE")
+  depositValue Int @default(0)
+  depositCents Int @default(0)
+  /// The payment schedule's first installment is the required deposit (depositKind/depositValue match it).
+  scheduleDeposit Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lineItems QuoteLineItem[]
+  job Job?
+  reminderEpisodes ReminderEpisode[]
+  deposits Deposit[]
+  versions QuoteVersion[]
+  installments QuoteInstallment[]
+  onlinePayments OnlinePayment[]
+  /// Internal notes on the quote.
+  recordNotes Note[]
+  @@unique([companyId,number])
+  @@index([companyId,status])
+}
+/// Accepted quote versions: every approval stores what the client accepted. Editing an approved quote
+/// supersedes its acceptance (removes the signature and keeps the signed version as an internal PDF); the
+/// snapshot never changes. At most one version per quote is active.
+model QuoteVersion {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  quoteId String
+  quote Quote @relation(fields:[quoteId],references:[id],onDelete:Restrict)
+  version Int
+  snapshot Json
+  acceptedAt DateTime
+  acceptanceMethod String
+  typedName String?
+  /// A drawn signature (PNG) beside the typed name.
+  signatureImage Bytes?
+  signatureType String?
+  portalAccessId String?
+  acceptedById String?
+  supersededAt DateTime?
+  supersededById String?
+  createdAt DateTime @default(now())
+  @@unique([quoteId,version])
+  @@index([companyId,quoteId])
+}
+/// Custom Fields: a company-defined field for clients, properties, quotes, jobs or invoices (team
+/// fields are later). The value type and the transferable choice are fixed once created; only the name, default,
+/// dropdown options (added), client-facing choice, order and archive state change. Delete only an archived field.
+model CustomField {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  target String
+  name String
+  valueType String
+  options Json?
+  defaultValue Json?
+  transferable Boolean @default(false)
+  clientFacing Boolean @default(false)
+  position Int @default(0)
+  archivedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  values CustomFieldValue[]
+  @@unique([companyId,target,name])
+  @@index([companyId,target])
+}
+/// One record's value of a custom field. A transferable field's value is copied forward onto the records the work
+/// flows into (property → quote/job/invoice, quote → job → invoice), each holding its own value from then on.
+model CustomFieldValue {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  fieldId String
+  field CustomField @relation(fields:[fieldId],references:[id],onDelete:Cascade)
+  entityType String
+  entityId String
+  value Json
+  updatedById String?
+  updatedAt DateTime @updatedAt
+  @@unique([fieldId,entityType,entityId])
+  @@index([companyId,entityType,entityId])
+}
+/// Quote Templates: a reusable starting point for new quotes (at most 30 per company). Templated: the
+/// quote title, line items, deposit requirement, client message and disclaimer. Lines are linked to the catalog by name
+/// when the template is applied. Deleting a template does not affect quotes created from it.
+/// Revenue Goals: one annual revenue target per company and calendar year (in the company's time zone),
+/// greater than zero. Progress counts sent invoices after discounts and before tax.
+model RevenueGoal {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  year Int
+  amountCents Int
+  createdById String
+  updatedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([companyId,year])
+}
+/// Progress Invoicing: one installment of a one-off job's payment schedule. A schedule is all PERCENT
+/// (basis points, summing to 10000) or all FIXED (cents, summing to the job total when saved). Installments are invoiced
+/// in order; the last one takes whatever remains of the job total. An invoiced installment is locked.
+model JobInstallment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  position Int
+  description String
+  kind String
+  value Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  charges InvoiceCharge[]
+  @@unique([jobId,position])
+  @@index([companyId,jobId])
+}
+/// A quote's payment schedule, part of its accepted terms and copied to the job on conversion.
+model QuoteInstallment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  quoteId String
+  quote Quote @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  position Int
+  description String
+  kind String
+  value Int
+  createdAt DateTime @default(now())
+  @@unique([quoteId,position])
+  @@index([companyId,quoteId])
+}
+/// Collect signature: a client's signature on a job with the job as it was signed. Append-only.
+model JobSignature {
+  id String @id @default(cuid())
+  companyId String
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  signerName String
+  image Bytes
+  imageType String
+  snapshot Json
+  signedAt DateTime @default(now())
+  recordedById String
+  @@index([companyId,jobId])
+}
+/// Email Replies and Notifications: where replies to one type of client email go,
+/// and who gets that type's notices, when it is not the person who sent the email (no row): the company email or a team
+/// member. SQL keeps the types and targets to the list and the people in the company.
+model EmailReplyTo {
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  itemType String
+  target String
+  userId String?
+  updatedById String?
+  updatedAt DateTime @default(now())
+  @@id([companyId,itemType])
+}
+/// View Email: a copy of a client email as it was sent, with
+/// link codes removed; written once when the local adapter accepts it, then kept unchanged. SQL keeps it with its company's
+/// outbox event (companyId, outboxId) and refuses changes.
+model SentEmail {
+  outboxId String @id
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  subject String
+  body String
+  recipients Json
+  copies Json @default("[]")
+  attachments Json @default("[]")
+  sentAt DateTime @default(now())
+  @@index([companyId,sentAt])
+}
+/// Job Follow-ups: one follow-up email of a job, sent automatically when it closed or by a
+/// person (sentById), whether it asked the survey question (kept as asked), the hashed answer link and the 0-10 answer.
+/// SQL keeps it in its company, keeps what was sent, keeps an answer as given and never deletes it.
+model JobFollowUp {
+  id String @id @default(cuid())
+  companyId String
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  outboxId String @unique
+  automatic Boolean
+  sentById String?
+  survey Boolean
+  question String?
+  tokenHash String? @unique
+  tokenExpiresAt DateTime?
+  score Int?
+  comment String?
+  respondedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([companyId,jobId])
+}
+/// Requests and Bookings Settings: an online request form of sections and typed questions after the
+/// built-in contact section, published at /request/<slug>; at most one default form per company.
+model RequestForm {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  slug String @unique
+  title String
+  description String?
+  /// Up to ten { id, title, questions: [{ id, type, label, help?, required, options? }] } sections.
+  sections Json
+  pages Boolean @default(true)
+  active Boolean @default(true)
+  isDefault Boolean @default(false)
+  confirmationTitle String?
+  confirmationMessage String?
+  confirmationUrl String?
+  /// Only clients whose postal code is in the company service area may submit.
+  serviceAreaOnly Boolean @default(false)
+  /// An ASSESSMENT booking form lets the client pick a time; null is a request form. The duration,
+  /// slot interval (30, 60, 120, 180 or 240 minutes), earliest open business day (0–30) and buffer (0, 30 or 60
+  /// minutes) are set together; approval holds new bookings as Needs Approval.
+  /// A JOB booking form books its services straight into a one-off job; its duration comes from the
+  /// services the client picks (bookingMinutes stays null) and it takes no approval.
+  bookingKind String?
+  bookingMinutes Int?
+  bookingInterval Int?
+  bookingEarliestDays Int?
+  bookingBuffer Int?
+  bookingApproval Boolean @default(false)
+  bookable RequestFormBookable[]
+  services RequestFormService[]
+  /// SQL keys keep the author in the company.
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  requests ServiceRequest[]
+  /// Images clients uploaded on this form (kept with their requests after a delete).
+  images RequestFormImage[]
+  @@index([companyId])
+}
+/// Set up bookable services: a job booking form's services, copied from catalog items (name, client
+/// description, price, cost, taxable) with their own duration and quantity range. The catalog link is kept for reference
+/// and cleared if the item is deleted. SQL keys keep the form and item in one company.
+model RequestFormService {
+  id String @id @default(cuid())
+  companyId String
+  formId String
+  form RequestForm @relation(fields:[formId],references:[id],onDelete:Cascade)
+  productId String?
+  product Product? @relation(fields:[productId],references:[id],onDelete:SetNull)
+  name String
+  description String?
+  minutes Int
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  allowQuantity Boolean @default(false)
+  minQuantity Int @default(1)
+  maxQuantity Int @default(1)
+  position Int
+  @@unique([formId,productId])
+  @@index([formId,position])
+}
+/// Add bookable team members: who a booking form may assign. SQL keys keep both in one company.
+model RequestFormBookable {
+  companyId String
+  formId String
+  form RequestForm @relation(fields:[formId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  @@id([formId,userId])
+  @@index([userId])
+}
+/// Custom Automation Builder: when a quote or invoice event happens (days after, or that morning or evening),
+/// and only if up to six conditions hold, do one action. Rules act only on trigger times after activatedAt (not retroactive).
+model AutomationRule {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  title String
+  /// QUOTE (SENT, APPROVED) or INVOICE (DUE, PAID); timing DAYS_AFTER (days 1–90), MORNING (08:00) or EVENING (19:00).
+  entity String
+  event String
+  timing String
+  days Int?
+  /// Up to six { type: STATUS | CLIENT_TAG | LINE_ITEM, op, value | tagId | productId (+ productName) } objects.
+  conditions Json
+  /// NOTIFY (subject, message), ADD_TAG (actionTagId) or ARCHIVE_QUOTE.
+  action String
+  actionTagId String?
+  actionTag Tag? @relation(fields:[actionTagId],references:[id],onDelete:Restrict)
+  subject String?
+  message String?
+  active Boolean @default(true)
+  activatedAt DateTime
+  /// SQL keys keep the author in the company.
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  runs AutomationRun[]
+  @@index([companyId,active])
+}
+/// One run of a rule for one quote or invoice event; the unique key keeps every rule acting at most once per event.
+model AutomationRun {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  ruleId String
+  rule AutomationRule @relation(fields:[ruleId],references:[id],onDelete:Cascade)
+  entityId String
+  eventAt DateTime
+  triggerAt DateTime
+  /// DONE, SKIPPED (conditions not met or nothing to do) or FAILED.
+  outcome String
+  detail String?
+  outboxEventId String?
+  ranAt DateTime @default(now())
+  @@unique([ruleId,entityId,eventAt])
+  @@index([companyId,ranAt])
+}
+/// Sales Pipeline: an internal follow-up on a request or quote opportunity (exactly one), with an optional
+/// owner and company-local due date. Converting the request to a quote moves its tasks; see docs/features/sales-pipeline.md.
+model OpportunityTask {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  requestId String?
+  request ServiceRequest? @relation(fields:[requestId],references:[id],onDelete:Cascade)
+  quoteId String?
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  title String
+  instructions String?
+  ownerId String?
+  owner User? @relation("OpportunityTaskOwner", fields:[ownerId],references:[id])
+  dueOn String?
+  completedAt DateTime?
+  /// SQL keys keep the completer and creator in the company.
+  completedById String?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId,requestId])
+  @@index([companyId,quoteId])
+}
+/// Chemical tracking: a chemical or pesticide the company applies, with its registration number and the
+/// pest it usually targets. A chemical used in a mixture or a treatment is deactivated rather than deleted.
+model Chemical {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  registrationNo String?
+  defaultPest String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  mixtureItems TankMixtureItem[]
+  treatmentItems ChemicalTreatmentItem[]
+  @@index([companyId])
+}
+/// A named tank mixture of listed chemicals, each with a concentration; choosing it fills a treatment.
+model TankMixture {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items TankMixtureItem[]
+  @@index([companyId])
+}
+model TankMixtureItem {
+  id String @id @default(cuid())
+  companyId String
+  mixtureId String
+  mixture TankMixture @relation(fields:[mixtureId],references:[id],onDelete:Cascade)
+  chemicalId String
+  chemical Chemical @relation(fields:[chemicalId],references:[id],onDelete:Restrict)
+  concentration String?
+  position Int
+  @@unique([mixtureId,position])
+  @@index([companyId,chemicalId])
+}
+/// A chemical treatment recorded for a client: where, which job, who applied it and when, what was applied
+/// and how, and the weather. License numbers and chemical names are kept as recorded; a removal is soft (records may be
+/// required for years).
+model ChemicalTreatment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  propertyId String?
+  property Property? @relation(fields:[propertyId],references:[id],onDelete:Restrict)
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  applicatorId String?
+  applicator User? @relation("ChemicalApplicator", fields:[applicatorId],references:[id],onDelete:Restrict)
+  applicatorLicenseNo String?
+  companyLicenseNo String?
+  /// Company-local date (YYYY-MM-DD) and optional HH:MM times.
+  appliedOn String
+  startTime String?
+  endTime String?
+  targetedPest String?
+  totalApplied String?
+  units String?
+  applicationArea String?
+  applicationRate String?
+  windDirection String?
+  windVelocity String?
+  temperature String?
+  apparatusInfo String?
+  notes String?
+  /// SQL keys keep the recorder and remover in the company.
+  recordedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  deletedById String?
+  items ChemicalTreatmentItem[]
+  @@index([companyId,appliedOn])
+  @@index([companyId,clientId])
+}
+model ChemicalTreatmentItem {
+  id String @id @default(cuid())
+  companyId String
+  treatmentId String
+  treatment ChemicalTreatment @relation(fields:[treatmentId],references:[id],onDelete:Cascade)
+  chemicalId String?
+  chemical Chemical? @relation(fields:[chemicalId],references:[id],onDelete:Restrict)
+  name String
+  registrationNo String?
+  concentration String?
+  position Int
+  @@unique([treatmentId,position])
+  @@index([companyId,chemicalId])
+}
+/// A one-off job below the company profit alert. Raised once per drop (one activity notice) and removed
+/// when the job recovers, stops qualifying or the alert changes; derived state, so it goes with the job.
+model JobProfitFlag {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String @unique
+  job Job @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  marginBps Int
+  thresholdBps Int
+  flaggedAt DateTime
+  @@index([companyId,flaggedAt])
+}
+/// Crew scheduling: a named group of team members used to assign work and filter the schedule.
+model Crew {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  members CrewMember[]
+  @@index([companyId])
+}
+model CrewMember {
+  id String @id @default(cuid())
+  companyId String
+  crewId String
+  crew Crew @relation(fields:[crewId],references:[id],onDelete:Cascade)
+  userId String @unique
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  createdAt DateTime @default(now())
+  @@unique([crewId,userId])
+}
+model QuoteTemplate {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  title String
+  clientMessage String?
+  disclaimer String?
+  depositKind String @default("NONE")
+  depositValue Int @default(0)
+  lineItems QuoteTemplateLine[]
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([companyId,name])
+}
+model QuoteTemplateLine {
+  id String @id @default(cuid())
+  templateId String
+  template QuoteTemplate @relation(fields:[templateId],references:[id],onDelete:Cascade)
+  name String
+  quantity Decimal @db.Decimal(12,3)
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  optional Boolean @default(false)
+  selected Boolean @default(true)
+  position Int
+  @@index([templateId])
+}
+model QuoteLineItem {
+  id String @id @default(cuid())
+  quoteId String
+  quote Quote @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  name String
+  quantity Decimal @db.Decimal(12,3)
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  // Optional items: the client may include or exclude them; only selected items count in the quote totals.
+  optional Boolean @default(false)
+  selected Boolean @default(true)
+  totalCents Int
+  position Int
+  /// One image per line item, shown to the client in the client hub (not on the PDF).
+  imageId String?
+  image ItemImage? @relation(fields:[imageId],references:[id])
+}
+model Job {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  number Int
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  propertyId String?
+  property Property? @relation(fields:[propertyId],references:[id])
+  quoteId String? @unique
+  quote Quote? @relation(fields:[quoteId],references:[id])
+  title String
+  /// Salesperson carried from the quote.
+  salespersonId String?
+  salesperson User? @relation("JobSalesperson", fields:[salespersonId], references:[id])
+  description String?
+  status JobStatus @default(ACTIVE)
+  recurringRule String?
+  /// A one-off job billed in installments; each installment becomes one progress invoice.
+  installments JobInstallment[]
+  /// Client signatures collected on the job.
+  signatures JobSignature[]
+  followUps JobFollowUp[]
+  /// Present while the job is below the company profit alert.
+  profitFlag JobProfitFlag?
+  /// Chemical treatments recorded against the job.
+  chemicalTreatments ChemicalTreatment[]
+  billingBasis BillingBasis @default(MANUAL)
+  taxBps Int @default(0)
+  /// The named tax applied (a snapshot); components list each rate of a group. Null = a custom rate.
+  taxName String?
+  taxComponents Json?
+  discountCents Int @default(0)
+  /// A percentage discount in basis points (1-10000); discountCents is that share of the subtotal. Null = a fixed amount.
+  discountBps Int?
+  subtotalCents Int
+  taxCents Int
+  totalCents Int
+  completedAt DateTime?
+  /// Booked online through a job booking form (the online-booking indicator).
+  bookedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lineItems JobLineItem[]
+  visits Visit[]
+  invoices Invoice[]
+  expenses Expense[]
+  timeEntries TimeEntry[]
+  notes Note[]
+  checklistItems ChecklistItem[]
+  attachments Attachment[]
+  checklistBindings JobChecklistBinding[]
+  checklistInstances ChecklistInstance[]
+  invoicingPlan JobInvoicingPlan?
+  invoicingReminders InvoicingReminder[]
+  invoiceJobs InvoiceJob[]
+  invoiceCharges InvoiceCharge[]
+  @@unique([companyId,number])
+  @@index([companyId,status])
+}
+model JobLineItem {
+  id String @id @default(cuid())
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  name String
+  quantity Decimal @db.Decimal(12,3)
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  totalCents Int
+  position Int
+  /// The converted quote item's image, read-only on the job.
+  imageId String?
+  image ItemImage? @relation(fields:[imageId],references:[id])
+}
+model Visit {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String
+  job Job @relation(fields:[jobId],references:[id])
+  /// Both null for an unscheduled visit (a placeholder without a date).
+  startAt DateTime?
+  endAt DateTime?
+  /// An anytime visit has a date but no time; startAt/endAt span that local day.
+  anytime Boolean @default(false)
+  status VisitStatus @default(SCHEDULED)
+  completedAt DateTime?
+  /// Who completed the visit (null for visits completed before migration 022).
+  completedById String?
+  completedBy User? @relation("VisitCompletedBy", fields:[completedById], references:[id])
+  taxBps Int @default(0)
+  pricingCapturedAt DateTime?
+  pricingCustomized Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assignments VisitAssignment[]
+  timeEntries TimeEntry[]
+  lineItems VisitLineItem[]
+  invoiceVisit InvoiceVisit?
+  invoiceReleases InvoiceVisitRelease[]
+  invoicedLineItems InvoiceLineItem[]
+  checklistInstances ChecklistInstance[]
+  invoicingReminders InvoicingReminder[]
+  /// The client confirmed this appointment in the portal.
+  clientConfirmedAt DateTime?
+  appointmentReminders AppointmentReminder[]
+  /// Team reminder: email the assigned team this many minutes before a timed start (0 = at the start).
+  teamReminderMinutes Int?
+  /// Place in the company's manual order of unscheduled visits (null when not placed or once dated).
+  queuePosition Int?
+  @@index([companyId,startAt])
+}
+model VisitAssignment {
+  visitId String
+  visit Visit @relation(fields:[visitId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  @@id([visitId,userId])
+}
+model Invoice {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  number Int
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  propertyId String?
+  property Property? @relation(fields:[propertyId],references:[id])
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id])
+  /// Salesperson carried from the single job an invoice is created for.
+  salespersonId String?
+  salesperson User? @relation("InvoiceSalesperson", fields:[salespersonId], references:[id])
+  billingBasis BillingBasis?
+  billingKey String?
+  billingFingerprint String?
+  pricingMode String @default("DOCUMENT")
+  /// The client may pay part of this invoice online; off by default, never on progress invoices (migration 108).
+  allowPartialOnline Boolean @default(false)
+  batchId String?
+  batch InvoiceBatch? @relation(fields:[batchId],references:[id],onDelete:Restrict)
+  sourceJobs InvoiceJob[]
+  charges InvoiceCharge[]
+  periodStart DateTime?
+  periodEnd DateTime?
+  title String
+  status InvoiceStatus @default(DRAFT)
+  taxBps Int @default(0)
+  /// The named tax applied (a snapshot); components list each rate of a group. Null = a custom rate.
+  taxName String?
+  taxComponents Json?
+  discountCents Int @default(0)
+  /// A percentage discount in basis points (1-10000); discountCents is that share of the subtotal. Null = a fixed amount.
+  discountBps Int?
+  subtotalCents Int
+  taxCents Int
+  totalCents Int
+  paidCents Int @default(0)
+  /// Applied deposits; paidCents = recorded payments + depositCents.
+  depositCents Int @default(0)
+  dueAt DateTime?
+  /// The payment term that set the due date when the invoice was sent.
+  paymentTermName String?
+  issuedAt DateTime?
+  badDebtAt DateTime?
+  badDebtCents Int?
+  badDebtReason String?
+  voidedAt DateTime?
+  voidReason String?
+  /// The invoice's client view: line item quantities, unit prices and totals, the late stamp when
+  /// overdue and the client's account balance. New invoices start from the company defaults.
+  showQuantities Boolean @default(true)
+  showUnitPrices Boolean @default(true)
+  showLineTotals Boolean @default(true)
+  showLateStamp Boolean @default(false)
+  showAccountBalance Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lineItems InvoiceLineItem[]
+  payments Payment[]
+  onlinePayments OnlinePayment[]
+  refunds PaymentRefund[]
+  billedVisits InvoiceVisit[]
+  reminderEpisodes ReminderEpisode[]
+  deliveryItems InvoiceDeliveryItem[]
+  releasedVisits InvoiceVisitRelease[]
+  depositApplications DepositApplication[]
+  invoicingReminders InvoicingReminder[]
+  invoicingLinks InvoicingReminderInvoice[]
+  /// Internal notes on the invoice.
+  recordNotes Note[]
+  /// Collection follow-up closures, newest last; at most one open (SQL partial index).
+  collectionClosures InvoiceCollectionClosure[]
+  @@unique([companyId,number])
+  @@unique([companyId,billingKey])
+  @@index([companyId,jobId,periodStart,periodEnd])
+  @@index([companyId,status])
+}
+model InvoiceLineItem {
+  id String @id @default(cuid())
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Cascade)
+  name String
+  quantity Decimal @db.Decimal(12,3)
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  totalCents Int
+  position Int
+  sourceVisitId String?
+  sourceVisit Visit? @relation(fields:[sourceVisitId],references:[id])
+  serviceDate DateTime?
+  chargeId String?
+  charge InvoiceCharge? @relation(fields:[chargeId],references:[id],onDelete:Restrict)
+  /// Due This Invoice: on a progress invoice, this line's share of the installment; totalCents stays the item total.
+  dueCents Int?
+}
+model VisitLineItem {
+  id String @id @default(cuid())
+  visitId String
+  visit Visit @relation(fields:[visitId],references:[id],onDelete:Cascade)
+  name String
+  quantity Decimal @db.Decimal(12,3)
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  totalCents Int
+  position Int
+  @@index([visitId,position])
+}
+model InvoiceVisit {
+  visitId String @id
+  visit Visit @relation(fields:[visitId],references:[id])
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id])
+  serviceDate DateTime
+  createdAt DateTime @default(now())
+  jobId String?
+  chargeId String?
+  charge InvoiceCharge? @relation(fields:[chargeId],references:[id],onDelete:Restrict)
+  @@index([companyId,invoiceId])
+}
+/// History of visit reservations released when their invoice was voided; the live 1:1 reservation is deleted.
+model InvoiceVisitRelease {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  visitId String
+  visit Visit @relation(fields:[visitId],references:[id],onDelete:Restrict)
+  jobId String?
+  chargeId String?
+  serviceDate DateTime
+  reservedAt DateTime
+  releasedAt DateTime @default(now())
+  @@unique([invoiceId,visitId])
+  @@index([companyId,visitId])
+}
+model InvoiceJob {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  clientId String
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  propertyId String?
+  jobNumber Int?
+  serviceAddress Json?
+  snapshotOrigin String
+  subtotalCents Int
+  discountCents Int
+  taxCents Int
+  totalCents Int
+  createdAt DateTime @default(now())
+  charges InvoiceCharge[]
+  @@unique([companyId,jobId,invoiceId])
+  @@index([companyId,propertyId])
+}
+model InvoiceCharge {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  invoiceJobId String
+  invoiceJob InvoiceJob @relation(fields:[invoiceJobId],references:[id],onDelete:Restrict)
+  kind String
+  claimKey String?
+  releasedAt DateTime?
+  taxBps Int
+  periodStart DateTime?
+  periodEnd DateTime?
+  subtotalCents Int
+  discountCents Int
+  taxCents Int
+  totalCents Int
+  createdAt DateTime @default(now())
+  lineItems InvoiceLineItem[]
+  visits InvoiceVisit[]
+  /// The installment an INSTALLMENT charge bills (claim key installment:<id>).
+  installmentId String?
+  installment JobInstallment? @relation(fields:[installmentId],references:[id],onDelete:Restrict)
+  /// Active whole-job claims are unique per company through a SQL-only partial index (migration013).
+  @@index([companyId,claimKey])
+  @@index([companyId,jobId,kind,periodStart,periodEnd])
+}
+model InvoiceBatch {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  actorId String
+  idempotencyKey String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+  invoices Invoice[]
+  @@unique([companyId,idempotencyKey])
+}
+/// One batch delivery run (email or print). Append-only; result is the stored idempotent response.
+model InvoiceDelivery {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  actorId String
+  method String
+  attachPdf Boolean @default(false)
+  labelFormat String?
+  idempotencyKey String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+  items InvoiceDeliveryItem[]
+  @@unique([companyId,idempotencyKey])
+}
+/// Per-invoice outcome of a delivery run; email outcomes reference the queued local outbox event.
+model InvoiceDeliveryItem {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  deliveryId String
+  delivery InvoiceDelivery @relation(fields:[deliveryId],references:[id],onDelete:Restrict)
+  method String
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  clientId String
+  position Int
+  statusBefore String
+  outcome String
+  reason String?
+  outboxEventId String? @unique
+  outboxEvent OutboxEvent? @relation(fields:[outboxEventId],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  @@unique([deliveryId,invoiceId])
+  @@unique([deliveryId,position])
+  @@index([companyId,invoiceId])
+}
+model Payment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id])
+  amountCents Int
+  method String
+  reference String?
+  idempotencyKey String
+  /// Set when this payment is one allocation of a payment received for several invoices.
+  clientPaymentId String?
+  clientPayment ClientPayment? @relation(fields:[clientPaymentId],references:[id])
+  createdAt DateTime @default(now())
+  refunds PaymentRefund[]
+  /// The online payment that this payment records, when it was paid online.
+  onlinePayment OnlinePayment?
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,invoiceId])
+  @@index([clientPaymentId])
+}
+/// An offline refund of part or all of one invoice payment, recorded after the money was returned outside
+/// Open Fieldwork. The payment stays as received; refunds lower the invoice's paid amount. Refunds are never changed or
+/// deleted, and a payment's refunds never exceed it.
+model PaymentRefund {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  paymentId String
+  payment Payment @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  amountCents Int
+  method String
+  reference String?
+  note String?
+  refundedAt DateTime
+  idempotencyKey String
+  createdById String
+  createdAt DateTime @default(now())
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,invoiceId])
+  @@index([companyId,paymentId])
+}
+/// What a client owed before the business used Open Fieldwork, outstanding
+/// on their account until removed. Never edited; removal keeps the row (migration 071 guard; SQL scope keys to the client
+/// and both people).
+model ClientInitialBalance {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  amountCents Int
+  details String?
+  idempotencyKey String
+  createdById String
+  createdAt DateTime @default(now())
+  removedAt DateTime?
+  removedById String?
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,clientId])
+}
+/// Tasks: time on the schedule for work that is not invoiced; client optional, timed or all day
+/// (anytime), assigned people who complete it, optional team reminder, and a series when it repeats (migration 073).
+model ScheduleTask {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  clientId String?
+  client Client? @relation(fields:[clientId],references:[id],onDelete:Cascade)
+  title String
+  instructions String?
+  startAt DateTime
+  endAt DateTime
+  anytime Boolean @default(false)
+  seriesId String?
+  teamReminderMinutes Int?
+  completedAt DateTime?
+  completedById String?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assignments ScheduleTaskAssignment[]
+  @@unique([companyId,id])
+  @@index([companyId,startAt])
+  @@index([companyId,clientId])
+  @@index([companyId,seriesId])
+}
+model ScheduleTaskAssignment {
+  companyId String
+  taskId String
+  task ScheduleTask @relation(fields:[taskId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  @@id([taskId,userId])
+  @@index([companyId,userId])
+}
+/// Events: an item for the whole team on everyone's schedule, timed or all day (migration 074).
+model ScheduleEvent {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  title String
+  details String?
+  startAt DateTime
+  endAt DateTime
+  anytime Boolean @default(false)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId,startAt])
+}
+/// One offline payment received from a client and allocated across several of their
+/// invoices. Each allocation is a Payment linked here; allocations sum to the amount and are never moved or deleted.
+model ClientPayment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  amountCents Int
+  method String
+  reference String?
+  idempotencyKey String
+  recordedById String?
+  recordedBy User? @relation(fields:[recordedById],references:[id])
+  createdAt DateTime @default(now())
+  payments Payment[]
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,clientId,createdAt])
+}
+/// Money received before invoicing: client credit, optionally collected for a quote, applied to invoices
+/// through DepositApplication. Offline bookkeeping only; corrected by voiding, never deleted. Its method, reference and
+/// date received can be corrected, raising the version; the amount, client and quote never change (migration 105).
+model Deposit {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  quoteId String?
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Restrict)
+  amountCents Int
+  method String
+  reference String?
+  receivedAt DateTime
+  idempotencyKey String
+  voidedAt DateTime?
+  voidReason String?
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  applications DepositApplication[]
+  refunds DepositRefund[]
+  /// The client hub payment that recorded this deposit, if it was paid online.
+  onlinePayment OnlinePayment?
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,clientId])
+  @@index([companyId,quoteId])
+}
+/// An offline refund of part or all of a deposit's unapplied credit, recorded after the money was
+/// returned outside Open Fieldwork. The deposit stays as received; its active applications plus refunds never exceed it, and a
+/// deposit with refunds is not voided. Refunds are never changed or deleted (migration 106).
+model DepositRefund {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  depositId String
+  deposit Deposit @relation(fields:[depositId],references:[id],onDelete:Restrict)
+  amountCents Int
+  method String
+  reference String?
+  note String?
+  refundedAt DateTime
+  idempotencyKey String
+  createdById String
+  createdAt DateTime @default(now())
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,depositId])
+}
+/// Allocation of part or all of a deposit to an invoice of the same client. Released, never deleted, when
+/// the invoice is voided or staff remove it, so the deposit returns to client credit.
+model DepositApplication {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  clientId String
+  depositId String
+  deposit Deposit @relation(fields:[depositId],references:[id],onDelete:Restrict)
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  amountCents Int
+  idempotencyKey String
+  appliedAt DateTime @default(now())
+  releasedAt DateTime?
+  releaseReason String?
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,invoiceId])
+  @@index([companyId,depositId])
+}
+model Product {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  description String?
+  type String @default("SERVICE")
+  unitPriceCents Int
+  unitCostCents Int @default(0)
+  taxable Boolean @default(true)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  /// booking-form services copied from this item.
+  formServices RequestFormService[]
+  /// The image new line items take from this item.
+  imageId String?
+  image ItemImage? @relation(fields:[imageId],references:[id])
+  /// Booking defaults that a form copies when the item is added.
+  bookable Boolean @default(false)
+  bookingMinutes Int?
+  allowQuantity Boolean @default(false)
+  minQuantity Int @default(1)
+  maxQuantity Int @default(1)
+  @@index([companyId,name])
+}
+model Expense {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  name String?
+  description String
+  amountCents Int
+  expenseDate String
+  incurredAt DateTime
+  costBasis String @default("AS_ENTERED")
+  source String @default("MANUAL")
+  version Int @default(1)
+  createdById String?
+  createdBy User? @relation("ExpenseCreatedBy",fields:[createdById],references:[id],onDelete:Restrict)
+  reimbursableToId String?
+  reimbursableTo User? @relation("ExpenseRecipient",fields:[reimbursableToId],references:[id],onDelete:Restrict)
+  accountingCodeId String?
+  accountingCode ExpenseCode? @relation(fields:[accountingCodeId],references:[id],onDelete:Restrict)
+  accountingCodeLabel String?
+  paidAt DateTime?
+  paidById String?
+  paidBy User? @relation("ExpensePaidBy",fields:[paidById],references:[id],onDelete:Restrict)
+  payrollBatchId String?
+  payrollBatch PayrollBatch? @relation(fields:[payrollBatchId],references:[id],onDelete:Restrict)
+  originalExpenseId String?
+  originalExpense Expense? @relation("ExpenseAdjustments",fields:[originalExpenseId],references:[id],onDelete:Restrict)
+  adjustments Expense[] @relation("ExpenseAdjustments")
+  adjustmentReason String?
+  deletedAt DateTime?
+  deletedById String?
+  receipts ExpenseReceipt[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId,jobId])
+  @@index([companyId,expenseDate])
+  @@index([companyId,createdById])
+  @@index([companyId,reimbursableToId,paidAt])
+}
+model ExpenseCode {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  label String
+  normalizedLabel String
+  active Boolean @default(true)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expenses Expense[]
+  @@unique([companyId,normalizedLabel])
+}
+/// An uploaded company logo (PNG or JPEG, at most 5 MB). An upload starts PENDING; completing it checks
+/// the image bytes and seals a private copy. Sealed logos are never changed or deleted: replacing or removing the logo
+/// only moves Company.logoId, so earlier PDFs can be explained.
+/// Products & Services: a sealed PNG or JPEG shown with a catalog item and
+/// on quote and job line items (never on PDFs). Append-only: a pending upload becomes ready once, then never changes.
+model ItemImage {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  uploadedById String
+  fileName String
+  contentType String
+  size Int
+  status String @default("PENDING")
+  objectKey String @unique
+  sealedKey String? @unique
+  sha256 String?
+  width Int?
+  height Int?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  products Product[]
+  quoteLineItems QuoteLineItem[]
+  jobLineItems JobLineItem[]
+  @@index([companyId,createdAt])
+}
+model CompanyLogo {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation("CompanyLogos", fields:[companyId],references:[id])
+  current Company? @relation("CompanyCurrentLogo")
+  uploadedById String
+  fileName String
+  contentType String
+  size Int
+  status String @default("PENDING")
+  objectKey String @unique
+  sealedKey String? @unique
+  sha256 String?
+  width Int?
+  height Int?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  @@index([companyId])
+}
+model ExpenseReceipt {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  expenseId String
+  expense Expense @relation(fields:[expenseId],references:[id],onDelete:Restrict)
+  uploadedById String
+  fileName String
+  contentType String
+  size Int
+  status String @default("PENDING")
+  objectKey String @unique
+  sealedKey String? @unique
+  sha256 String?
+  width Int?
+  height Int?
+  pageCount Int?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  deletedAt DateTime?
+  deletedById String?
+  @@index([companyId,expenseId])
+}
+model ExpenseMutation {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  key String
+  fingerprint String
+  expenseId String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([companyId,key])
+}
+model PayrollBatch {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  actorId String
+  actorName String
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  idempotencyKey String
+  throughDate String
+  cutoffAt DateTime
+  includeTime Boolean
+  userIds Json
+  timeEntries Json
+  expenseItems Json
+  timeCostCents Float
+  payableSeconds Float
+  expenseCents Float
+  expenses Expense[]
+  createdAt DateTime @default(now())
+  @@unique([companyId,idempotencyKey])
+  @@index([companyId,createdAt])
+}
+model TimeEntry {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id])
+  visitId String?
+  visit Visit? @relation(fields:[visitId],references:[id])
+  startedAt DateTime
+  assessmentId String?
+  assessment RequestAssessment? @relation(fields:[assessmentId],references:[id])
+  categoryId String
+  category TimeCategory @relation(fields:[categoryId],references:[id])
+  categoryCode String
+  categoryName String
+  payable Boolean @default(true)
+  source TimeSource @default(MANUAL)
+  status TimeReviewStatus @default(UNAPPROVED)
+  endedAt DateTime?
+  durationMinutes Float
+  durationSeconds Float
+  hourlyCostCents Int
+  note String?
+  /// Track breaks: the break length chosen when the Break timer started, for its reminder;
+  /// null for no reminder. Breaks only (SQL), 1 to 240 minutes.
+  breakMinutes Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version Int @default(1)
+  approvedAt DateTime?
+  approvedById String?
+  paidAt DateTime?
+  paidById String?
+  deletedAt DateTime?
+  deletedById String?
+  /// Where the timer started and stopped, when the company records it and the person allowed it.
+  waypoints TimeWaypoint[]
+  @@index([companyId,userId,startedAt])
+  @@index([companyId,status,endedAt])
+}
+enum TimeSource {
+  MANUAL
+  TIMER
+}
+enum TimeReviewStatus {
+  UNAPPROVED
+  APPROVED
+  PAID
+}
+enum TimeDisplayFormat {
+  HOURS_MINUTES
+  DECIMAL
+}
+model TimeCategory {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  code String
+  name String
+  payable Boolean @default(true)
+  builtIn Boolean @default(false)
+  active Boolean @default(true)
+  /// A custom label's description (1–200 characters) and icon key; built-ins have neither (migration 093).
+  description String?
+  icon String?
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  entries TimeEntry[]
+  @@unique([companyId,code])
+}
+model TimeSettings {
+  companyId String @id
+  company Company @relation(fields:[companyId],references:[id])
+  weekStartsOn Int @default(1)
+  displayFormat TimeDisplayFormat @default(HOURS_MINUTES)
+  /// GPS waypoints: record the browser's location when timers start and stop, by each
+  /// person's permission. Off by default; administrators choose.
+  recordTimerLocation Boolean @default(false)
+  version Int @default(1)
+}
+model TimeMutation {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  key String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([companyId,key])
+}
+model Note {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  /// Exactly one record owns a note: a job (as before), or a client, request, quote or invoice.
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  clientId String?
+  client Client? @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  requestId String?
+  request ServiceRequest? @relation(fields:[requestId],references:[id],onDelete:Restrict)
+  quoteId String?
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Restrict)
+  invoiceId String?
+  invoice Invoice? @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  authorId String
+  body String
+  /// Link a note: a linked note also shows on the records that follow it (client, request, quote, job, invoice).
+  linked Boolean @default(true)
+  /// Linked to related: the later record kinds it shows on (REQUEST, QUOTE, JOB, INVOICE).
+  linkedTo String[] @default([])
+  /// Pin a note to the top: client notes only.
+  pinnedAt DateTime?
+  /// Edit a note: when and by whom the text last changed.
+  editedAt DateTime?
+  editedById String?
+  /// Delete a note: a deleted note is hidden and kept for the record.
+  deletedAt DateTime?
+  deletedById String?
+  createdAt DateTime @default(now())
+  /// A note written offline syncs once under the key the device gave it.
+  idempotencyKey String?
+  fingerprint String?
+  @@index([companyId,jobId])
+  @@index([companyId,clientId])
+  @@index([companyId,requestId])
+  @@index([companyId,quoteId])
+  @@index([companyId,invoiceId])
+  @@unique([companyId,idempotencyKey])
+  /// Notes and Attachments: files attached to the note.
+  attachments Attachment[]
+}
+model ChecklistItem {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String
+  job Job @relation(fields:[jobId],references:[id])
+  label String
+  required Boolean @default(false)
+  completed Boolean @default(false)
+  completedById String?
+  completedAt DateTime?
+  position Int @default(0)
+  @@index([companyId,jobId])
+}
+/// Emails and Text Messages Settings: a company's subject and message for the new quote or new
+/// invoice email, with variables; no row means the built-in default. SQL checks the kind and lengths and scopes the editor.
+model EmailTemplate {
+  companyId String
+  kind String
+  subject String
+  body String
+  updatedById String
+  updatedAt DateTime @default(now())
+  @@id([companyId, kind])
+}
+model AuditLog {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  actorId String?
+  actor User? @relation(fields:[actorId],references:[id])
+  action String
+  entityType String
+  entityId String
+  metadata Json?
+  createdAt DateTime @default(now())
+  @@index([companyId,createdAt])
+}
+model OutboxEvent {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  type String
+  payload Json
+  status String @default("PENDING")
+  attempts Int @default(0)
+  leaseToken String?
+  leaseUntil DateTime?
+  lastError String?
+  availableAt DateTime @default(now())
+  processedAt DateTime?
+  createdAt DateTime @default(now())
+  originalReminderEpisode ReminderEpisode?
+  reminderOccurrence ReminderOccurrence?
+  reminderAttempts ReminderAttempt[]
+  invoiceDeliveryItem InvoiceDeliveryItem?
+  emailFeedback EmailFeedbackEvent[]
+  @@index([status,availableAt])
+  @@index([status,leaseUntil])
+}
+
+model ReminderSettings {
+  id String @id @default(cuid())
+  companyId String @unique
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  version Int @default(1)
+  timeZone String
+  rules Json
+  reconcilePending Boolean @default(false)
+  reconcileVersion Int @default(1)
+  reconcileCursor String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model ReminderEpisode {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  kind String
+  quoteId String?
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Restrict)
+  invoiceId String?
+  invoice Invoice? @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  originalOutboxId String @unique
+  originalOutbox OutboxEvent @relation(fields:[originalOutboxId],references:[id],onDelete:Restrict)
+  requestedAt DateTime
+  timeZone String
+  originalRecipients Json
+  acceptedRecipients Json?
+  capturedAt DateTime?
+  paused Boolean @default(false)
+  version Int @default(1)
+  supersededAt DateTime?
+  createdAt DateTime @default(now())
+  occurrences ReminderOccurrence[]
+  @@index([companyId,quoteId,supersededAt])
+  @@index([companyId,invoiceId,supersededAt])
+  @@index([companyId,id])
+}
+model ReminderOccurrence {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  episodeId String
+  episode ReminderEpisode @relation(fields:[episodeId],references:[id],onDelete:Restrict)
+  slot Int
+  configVersion Int
+  dueAt DateTime
+  checkAfter DateTime @default(now())
+  dueLocal String
+  timeZone String
+  rule Json
+  state String @default("SCHEDULED")
+  reason String?
+  userCanceled Boolean @default(false)
+  version Int @default(1)
+  outboxId String? @unique
+  outbox OutboxEvent? @relation(fields:[outboxId],references:[id],onDelete:Restrict)
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  attempts ReminderAttempt[]
+  @@unique([episodeId,slot])
+  @@index([state,dueAt])
+  @@index([state,checkAfter])
+  @@index([companyId,dueAt])
+}
+model ReminderAttempt {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  occurrenceId String
+  occurrence ReminderOccurrence @relation(fields:[occurrenceId],references:[id],onDelete:Restrict)
+  outboxId String
+  outbox OutboxEvent @relation(fields:[outboxId],references:[id],onDelete:Restrict)
+  leaseToken String @unique
+  authorizedAt DateTime
+  finishedAt DateTime?
+  recipients Json
+  subject String
+  body String
+  documentStatus String
+  balanceCents Int
+  result String @default("AUTHORIZED")
+  error String?
+  @@index([companyId,occurrenceId,authorizedAt])
+}
+/// Appointment reminder settings: up to two automatic email reminders per appointment kind.
+model AppointmentReminderSettings {
+  id String @id @default(cuid())
+  companyId String @unique
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  version Int @default(1)
+  rules Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+/// A queued, delivered, skipped or cancelled appointment reminder. Automatic reminders are created when due and
+/// keyed to the appointment start they were planned for, so a rescheduled appointment never gets the old reminder.
+model AppointmentReminder {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  kind String
+  visitId String?
+  visit Visit? @relation(fields:[visitId],references:[id],onDelete:Restrict)
+  assessmentId String?
+  assessment RequestAssessment? @relation(fields:[assessmentId],references:[id],onDelete:Restrict)
+  slot Int
+  manual Boolean @default(false)
+  appointmentStartAt DateTime
+  dueAt DateTime?
+  timeZone String
+  state String
+  reason String?
+  recipients Json
+  subject String
+  body String
+  outboxId String? @unique
+  sentById String?
+  configVersion Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId,visitId])
+  @@index([companyId,assessmentId])
+  @@index([companyId,state])
+}
+model ReminderMutation {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  key String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([companyId,key])
+}
+
+model InvoicingSettings {
+  id String @id @default(cuid())
+  companyId String @unique
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  version Int @default(1)
+  defaultAssigneeId String?
+  /// The default payment terms for residential and commercial clients (term keys).
+  residentialTermKey String @default("DUE_ON_RECEIPT")
+  commercialTermKey String @default("NET_30")
+  /// Statement transaction order (NEWEST_FIRST or OLDEST_FIRST) and the disclaimer printed at the bottom.
+  statementOrder String @default("NEWEST_FIRST")
+  statementDisclaimer String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+/// A company's own payment term, a name and a number of days (one name per company, ignoring case).
+model PaymentTerm {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  name String
+  days Int
+  createdAt DateTime @default(now())
+}
+model JobInvoicingPlan {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  jobId String @unique
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  version Int @default(1)
+  origin String @default("EXPLICIT")
+  mode String
+  startDate String?
+  endDate String?
+  custom Json?
+  timeZone String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reminders InvoicingReminder[]
+  @@index([companyId,jobId])
+}
+model InvoicingReminder {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  planId String?
+  plan JobInvoicingPlan? @relation(fields:[planId],references:[id],onDelete:Restrict)
+  planVersion Int?
+  source String
+  sourceKey String
+  dueDate String
+  coverage String
+  visitId String?
+  visit Visit? @relation(fields:[visitId],references:[id],onDelete:Restrict)
+  coverageStartDate String?
+  coverageEndDate String?
+  coverageTimeZone String?
+  periodStart DateTime?
+  periodEnd DateTime?
+  note String?
+  assigneeId String?
+  state String @default("OPEN")
+  manuallyEdited Boolean @default(false)
+  version Int @default(1)
+  invoiceId String?
+  invoice Invoice? @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  resolutionReason String?
+  resolvedAt DateTime?
+  resolvedById String?
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  invoices InvoicingReminderInvoice[]
+  @@unique([companyId,jobId,sourceKey])
+  @@index([companyId,state,dueDate])
+  @@index([companyId,jobId,state])
+  @@index([companyId,assigneeId])
+}
+model InvoicingReminderInvoice {
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  reminderId String
+  reminder InvoicingReminder @relation(fields:[reminderId],references:[id],onDelete:Restrict)
+  jobId String
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  @@id([reminderId,invoiceId])
+  @@index([companyId,jobId])
+}
+model InvoicingMutation {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  key String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([companyId,key])
+}
+
+model PortalAccess {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  tokenHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  legalAcknowledgments LegalAcknowledgment[]
+  @@index([companyId,clientId])
+  @@index([expiresAt])
+}
+
+model Attachment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  /// Exactly one owner: a job, a client or an internal note.
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  clientId String?
+  client Client? @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  noteId String?
+  note Note? @relation(fields:[noteId],references:[id],onDelete:Restrict)
+  uploadedById String
+  fileName String
+  contentType String
+  size Int
+  objectKey String @unique
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  /// Edit a note: a file removed from its note is hidden everywhere and kept for the record.
+  removedAt DateTime?
+  removedById String?
+  /// Why a job's or client's own file was removed (required for them; optional for note files).
+  removalReason String?
+  /// Add attachments to emails: when a note's file first went to a client with a quote or
+  /// invoice email, which makes it client-facing; SQL keeps the first time.
+  sentToClientAt DateTime?
+  /// A file kept offline asks for its upload once, however often the device retries.
+  idempotencyKey String?
+  fingerprint String?
+  @@index([companyId,jobId])
+  @@index([companyId,clientId])
+  @@index([companyId,noteId])
+  @@unique([companyId,idempotencyKey])
+}
+
+model RequestAssessment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  requestId String @unique
+  request ServiceRequest @relation(fields:[requestId],references:[id])
+  /// null for an unscheduled assessment ("Schedule later"); an anytime assessment spans its local day.
+  startAt DateTime?
+  endAt DateTime?
+  anytime Boolean @default(false)
+  /// Notes for the team doing the assessment.
+  instructions String?
+  status VisitStatus @default(SCHEDULED)
+  completedAt DateTime?
+  /// When the client confirmed this time in the client hub; a new time clears it.
+  clientConfirmedAt DateTime?
+  /// Team reminder: email the assigned team this many minutes before a timed start (0 = at the start).
+  teamReminderMinutes Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assignments AssessmentAssignment[]
+  timeEntries TimeEntry[]
+  checklistInstances ChecklistInstance[]
+  appointmentReminders AppointmentReminder[]
+  @@index([companyId,startAt])
+}
+model ChecklistTemplate {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  name String
+  description String?
+  active Boolean @default(true)
+  autoAttachJobs Boolean @default(false)
+  autoAttachAssessments Boolean @default(false)
+  version Int @default(1)
+  currentRevisionId String? @unique
+  currentRevision ChecklistTemplateRevision? @relation("CurrentChecklistRevision",fields:[currentRevisionId],references:[id])
+  revisions ChecklistTemplateRevision[] @relation("ChecklistRevisions")
+  bindings JobChecklistBinding[]
+  instances ChecklistInstance[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId,active])
+}
+model ChecklistTemplateRevision {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  templateId String
+  template ChecklistTemplate @relation("ChecklistRevisions",fields:[templateId],references:[id])
+  currentOf ChecklistTemplate? @relation("CurrentChecklistRevision")
+  version Int
+  name String
+  description String?
+  definition Json
+  bindings JobChecklistBinding[]
+  instances ChecklistInstance[]
+  createdAt DateTime @default(now())
+  @@unique([templateId,version])
+}
+model JobChecklistBinding {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  jobId String
+  job Job @relation(fields:[jobId],references:[id])
+  templateId String
+  template ChecklistTemplate @relation(fields:[templateId],references:[id])
+  templateRevisionId String
+  templateRevision ChecklistTemplateRevision @relation(fields:[templateRevisionId],references:[id])
+  createdAt DateTime @default(now())
+  @@unique([jobId,templateId])
+}
+model ChecklistInstance {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  templateId String
+  template ChecklistTemplate @relation(fields:[templateId],references:[id])
+  templateRevisionId String
+  templateRevision ChecklistTemplateRevision @relation(fields:[templateRevisionId],references:[id])
+  jobId String?
+  job Job? @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  visitId String?
+  visit Visit? @relation(fields:[visitId],references:[id],onDelete:Restrict)
+  assessmentId String?
+  assessment RequestAssessment? @relation(fields:[assessmentId],references:[id],onDelete:Restrict)
+  version Int @default(1)
+  submissions ChecklistSubmission[]
+  assets ChecklistAsset[]
+  emails ChecklistEmail[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([visitId,templateId])
+  @@unique([assessmentId,templateId])
+  @@index([companyId,jobId])
+}
+model ChecklistSubmission {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  instanceId String
+  instance ChecklistInstance @relation(fields:[instanceId],references:[id])
+  version Int
+  answers Json
+  progress Json
+  savedById String
+  savedBy User @relation(fields:[savedById],references:[id])
+  savedAt DateTime @default(now())
+  idempotencyKey String
+  fingerprint String
+  emails ChecklistEmail[]
+  @@unique([companyId,idempotencyKey])
+  @@unique([instanceId,version])
+  @@index([companyId,savedAt])
+}
+model ChecklistAsset {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  instanceId String
+  instance ChecklistInstance @relation(fields:[instanceId],references:[id])
+  fieldId String
+  kind String
+  fileName String
+  contentType String
+  size Int
+  objectKey String @unique
+  sealedKey String? @unique
+  sha256 String?
+  width Int?
+  height Int?
+  status String @default("PENDING")
+  uploadedById String
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  /// An image or signature kept offline asks for its upload once.
+  idempotencyKey String?
+  fingerprint String?
+  @@index([companyId,instanceId])
+  @@unique([companyId,idempotencyKey])
+}
+
+/// An image a client uploads on a
+/// public request form. PENDING until its bytes are checked and a sealed copy is kept (READY), then claimed once by the
+/// request its submission created. The browser that started the upload holds its token (tokenHash). Unfinished and
+/// unclaimed images are swept; a claimed one stays with its request.
+model RequestFormImage {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  formId String?
+  form RequestForm? @relation(fields:[formId],references:[id],onDelete:SetNull)
+  questionId String
+  requestId String?
+  request ServiceRequest? @relation(fields:[requestId],references:[id])
+  fileName String
+  contentType String
+  size Int
+  objectKey String @unique
+  sealedKey String? @unique
+  sha256 String?
+  width Int?
+  height Int?
+  status String @default("PENDING")
+  tokenHash String
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  claimedAt DateTime?
+  @@index([companyId,requestId])
+  @@index([formId,createdAt])
+  @@index([status,createdAt])
+}
+
+/// Close collection follow-up. An administrative closure of the
+/// collection follow-up on an issued or partly paid invoice with a balance. The invoice's status, balance, payments and
+/// reports never change; automated collection reminders are suppressed while it is open. Reopened once; never deleted.
+model InvoiceCollectionClosure {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id])
+  reason String
+  closedAt DateTime @default(now())
+  closedById String
+  closedBy User @relation("CollectionClosureClosedBy", fields:[closedById],references:[id])
+  reopenedAt DateTime?
+  reopenedById String?
+  reopenedBy User? @relation("CollectionClosureReopenedBy", fields:[reopenedById],references:[id])
+  reopenReason String?
+  @@index([companyId,invoiceId])
+}
+
+/// One version of a company's Privacy Policy, Client Hub Terms or Data Retention and
+/// Deletion Policy. Drafts are edited (revision counts saves); publishing makes a version immutable, effective from a
+/// company-local date (YYYY-MM-DD). At most one draft per document; published versions are never deleted.
+model LegalDocumentVersion {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  kind String
+  version Int
+  status String @default("DRAFT")
+  title String
+  body String
+  effectiveDate String?
+  requiresAcknowledgment Boolean @default(false)
+  changeSummary String?
+  startedFrom String
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  createdById String
+  createdBy User @relation("LegalDocumentCreatedBy", fields:[createdById],references:[id])
+  updatedAt DateTime @default(now())
+  updatedById String
+  updatedBy User @relation("LegalDocumentUpdatedBy", fields:[updatedById],references:[id])
+  publishedAt DateTime?
+  publishedById String?
+  publishedBy User? @relation("LegalDocumentPublishedBy", fields:[publishedById],references:[id])
+  acknowledgments LegalAcknowledgment[]
+  @@unique([companyId,kind,version])
+}
+
+/// A client's acceptance of a Client Hub Terms version that asks for it, through their client hub link. Append-only.
+model LegalAcknowledgment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  versionId String
+  version LegalDocumentVersion @relation(fields:[versionId],references:[id])
+  clientId String
+  client Client @relation(fields:[clientId],references:[id])
+  portalAccessId String
+  portalAccess PortalAccess @relation(fields:[portalAccessId],references:[id])
+  acknowledgedAt DateTime @default(now())
+  @@index([versionId,clientId])
+  @@index([companyId,clientId])
+}
+model ChecklistEmail {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  instanceId String
+  instance ChecklistInstance @relation(fields:[instanceId],references:[id])
+  submissionId String
+  submission ChecklistSubmission @relation(fields:[submissionId],references:[id])
+  idempotencyKey String
+  fingerprint String
+  outboxId String @unique
+  createdAt DateTime @default(now())
+  @@unique([companyId,idempotencyKey])
+}
+model AssessmentAssignment {
+  assessmentId String
+  assessment RequestAssessment @relation(fields:[assessmentId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  @@id([assessmentId,userId])
+}
+
+/// Tax Settings: named tax rates and groups that bundle rates (the group rate is the sum).
+enum TaxKind {
+  RATE
+  GROUP
+}
+model Tax {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation("CompanyTaxes", fields:[companyId], references:[id])
+  name String
+  kind TaxKind
+  /// RATE only; groups take the sum of their member rates.
+  rateBps Int?
+  archived Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  members TaxGroupMember[] @relation("TaxGroupMembers")
+  memberOf TaxGroupMember[] @relation("TaxGroupRate")
+  properties Property[]
+  defaultFor Company[] @relation("CompanyDefaultTax")
+  @@index([companyId])
+}
+model TaxGroupMember {
+  companyId String
+  groupId String
+  group Tax @relation("TaxGroupMembers", fields:[groupId], references:[id], onDelete: Cascade)
+  rateId String
+  rate Tax @relation("TaxGroupRate", fields:[rateId], references:[id])
+  position Int
+  @@id([groupId, rateId])
+}
+/// Mention teammates in notes: a teammate mentioned in a note, one by one or through
+/// @admins; readAt is when they read it from their mentions feed. Scope keys keep the note, the person and the mentioner in
+/// one company; removing a note removes its mentions.
+model NoteMention {
+  id String @id @default(cuid())
+  companyId String
+  noteId String
+  userId String
+  viaAdmins Boolean @default(false)
+  mentionedById String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  @@unique([noteId, userId])
+  @@index([companyId, userId, readAt])
+}
+
+/// Create custom stages: a company's own pipeline stage in the requests or quotes section,
+/// after one of the built-in stages (`afterStage`), ordered by `position`. SQL checks the section, the built-in stage,
+/// the name (1–40, trimmed), unique order (deferred) and at most 25 per company.
+model PipelineCustomStage {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  section String
+  name String
+  afterStage String
+  position Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  placements PipelinePlacement[]
+}
+/// An opportunity (a request or a quote, exactly one) placed in a custom stage, with the built-in stage it was
+/// placed from; the placement applies only while the opportunity is still in that built-in stage (system states win).
+model PipelinePlacement {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  requestId String? @unique
+  request ServiceRequest? @relation(fields:[requestId],references:[id],onDelete:Cascade)
+  quoteId String? @unique
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  stageId String
+  stage PipelineCustomStage @relation(fields:[stageId],references:[id],onDelete:Cascade)
+  systemStage String
+  placedAt DateTime @default(now())
+  placedById String
+  placedBy User @relation(fields:[placedById],references:[id])
+}
+/// Online payments (migration 102, docs/features/payments.md): a client's online payment of an invoice through the payment provider. The
+/// invoice payment is recorded only when the provider confirms it (a verified webhook or reconciliation), never on the
+/// client's return. PENDING waits for the provider; SUCCEEDED has its Payment; REVIEW was taken but could not be applied
+/// (the balance changed meanwhile) and waits for staff; FAILED, CANCELED and EXPIRED took no money. SQL keeps the states,
+/// links and amounts consistent and a finished row unchanged.
+model OnlinePayment {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  /// An invoice's balance (recorded as a payment) or, since migration 107, a quote's deposit (recorded as a deposit).
+  invoiceId String?
+  invoice Invoice? @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  quoteId String?
+  quote Quote? @relation(fields:[quoteId],references:[id],onDelete:Restrict)
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Restrict)
+  provider String
+  sessionId String
+  amountCents Int
+  currency String
+  status String @default("PENDING")
+  method String?
+  providerPaymentId String?
+  failureCode String?
+  reviewReason String?
+  paymentId String? @unique
+  payment Payment? @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+  depositId String? @unique
+  deposit Deposit? @relation(fields:[depositId],references:[id],onDelete:Restrict)
+  expiresAt DateTime
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events PaymentProviderEvent[]
+  @@unique([provider,sessionId])
+  @@index([companyId,invoiceId,createdAt])
+  @@index([companyId,quoteId,createdAt])
+  @@index([status,expiresAt])
+}
+/// Each payment provider event received, kept once by its id (a repeat is ignored), with what it did.
+model PaymentProviderEvent {
+  id String @id @default(cuid())
+  provider String
+  eventId String
+  type String
+  onlinePaymentId String?
+  onlinePayment OnlinePayment? @relation(fields:[onlinePaymentId],references:[id],onDelete:Restrict)
+  outcome String
+  payloadSha256 String
+  receivedAt DateTime @default(now())
+  @@unique([provider,eventId])
+  @@index([onlinePaymentId])
+}
+/// Generate GPS waypoints with timers: the
+/// browser's location at a timer's START or STOP, with the accuracy it reported. Timer entries only, a stop only for a
+/// stopped timer, one of each per entry, kept as recorded (SQL).
+model TimeWaypoint {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  entryId String
+  entry TimeEntry @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  kind String
+  latitude Float
+  longitude Float
+  accuracyMeters Float
+  capturedAt DateTime
+  createdAt DateTime @default(now())
+  @@unique([entryId,kind])
+  @@index([companyId,entryId])
+}
+
+/// A verified Amazon SNS message about email (a bounce, complaint or
+/// delivery from Amazon SES, or a subscription message), recorded once by its message id and never changed.
+model EmailFeedbackEvent {
+  id String @id @default(cuid())
+  provider String
+  providerEventId String
+  kind String
+  detail String?
+  recipients String[] @default([])
+  companyId String?
+  company Company? @relation(fields:[companyId],references:[id])
+  outboxEventId String?
+  outboxEvent OutboxEvent? @relation(fields:[outboxEventId],references:[id],onDelete:SetNull)
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+  payloadSha256 String
+  suppressions EmailSuppression[]
+  @@unique([provider,providerEventId])
+  @@index([companyId,receivedAt])
+  @@index([outboxEventId])
+}
+/// An address the company no longer emails after a permanent bounce or a complaint, until an
+/// administrator lifts it with a reason. One in force per address (a partial unique index); lifted rows are kept.
+model EmailSuppression {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields:[companyId],references:[id])
+  address String
+  reason String
+  feedbackEventId String
+  feedbackEvent EmailFeedbackEvent @relation(fields:[feedbackEventId],references:[id])
+  createdAt DateTime @default(now())
+  liftedAt DateTime?
+  liftedById String?
+  liftedBy User? @relation("EmailSuppressionLiftedBy", fields:[liftedById],references:[id])
+  liftReason String?
+  @@index([companyId,createdAt])
+}

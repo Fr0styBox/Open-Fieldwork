@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Which field-service workflow is hard or impossible today, and who is affected (office staff, field staff, clients)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like Open Fieldwork to behave.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - 'Yes, with some guidance'
+        - 'Yes, on my own'
+        - 'No, I am only suggesting it'
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and the roadmap (ROADMAP.md).
+          required: true

@@ -1,0 +1,47 @@
+# Local services for Open Fieldwork: PostgreSQL, S3-compatible storage (SeaweedFS) and a mail catcher (Mailpit).
+# Every port binds to loopback only. Run `pnpm setup:env` first: it writes the generated credentials to .env.
+# For self-hosting the application itself, add deploy/compose.app.yaml (docs/getting-started/self-hosting.md).
+name: open-fieldwork
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-55432}:5432'
+    environment:
+      POSTGRES_USER: open_fieldwork
+      POSTGRES_DB: open_fieldwork
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm setup:env first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U open_fieldwork -d open_fieldwork']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  storage:
+    image: chrislusf/seaweedfs:4.48
+    command: server -dir=/data -ip=storage -ip.bind=0.0.0.0 -filer -s3 -master.volumeSizeLimitMB=256 -volume.max=16 -master.telemetry=false
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-open-fieldwork}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run pnpm setup:env first}
+    ports:
+      - '127.0.0.1:${STORAGE_PORT:-59000}:8333'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O- http://localhost:9333/cluster/status && wget -q -O- http://localhost:8888/']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.31.3
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-51025}:1025'
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-58025}:8025'
+    environment:
+      MP_MAX_MESSAGES: 500
+      # Local capture must not wait on reverse DNS: a slow resolver can delay every SMTP greeting past the outbox lease.
+      MP_SMTP_DISABLE_RDNS: 'true'
+volumes:
+  postgres-data:
+  storage-data:

@@ -1,0 +1,41 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const ts = require('typescript');
+function load(name) {
+  const source = fs.readFileSync(path.join(__dirname, `../lib/${name}.ts`), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const context = {
+    exports: {},
+    Number,
+    require: (id) => {
+      throw new Error(`Unexpected dependency ${id}`);
+    },
+  };
+  vm.runInNewContext(compiled, context);
+  return context.exports;
+}
+const jobs = load('insights-jobs');
+
+test('Scheduled buckets read as days, weeks or months', () => {
+  assert.equal(jobs.scheduledLabel({ start: '2026-10-19', end: '2026-10-19' }, 'DAY'), 'Oct 19');
+  assert.equal(jobs.scheduledLabel({ start: '2026-10-19', end: '2026-10-25' }, 'WEEK'), 'Oct 19–25');
+  assert.equal(jobs.scheduledLabel({ start: '2026-10-26', end: '2026-11-01' }, 'WEEK'), 'Oct 26 – Nov 1');
+  assert.equal(jobs.scheduledLabel({ start: '2026-11-01', end: '2026-11-30' }, 'MONTH'), 'Nov');
+  assert.equal(jobs.monthLabel('2026-09-01'), 'Sep 2026');
+});
+
+test('Completed jobs show their profit percentage; active ones show none', () => {
+  const row = { profitPercent: 32.5 };
+  assert.equal(jobs.profitText(row), '32.5%');
+  assert.equal(jobs.profitText({ profitPercent: null }), '');
+  assert.deepEqual(JSON.parse(JSON.stringify(jobs.scheduledRanges.map(([key]) => key))), [
+    'NEXT_14_DAYS',
+    'NEXT_4_WEEKS',
+    'NEXT_4_MONTHS',
+  ]);
+});

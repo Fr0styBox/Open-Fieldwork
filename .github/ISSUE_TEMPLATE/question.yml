@@ -1,0 +1,26 @@
+name: Question
+description: Ask how to install, configure, use or change Open Fieldwork.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://github.com/niyasnext/Open-Fieldwork/tree/main/docs) and its
+        [troubleshooting page](https://github.com/niyasnext/Open-Fieldwork/blob/main/docs/getting-started/troubleshooting.md) answer
+        the most common questions. Please leave out real customer data, passwords and keys.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+      description: Say what you are trying to achieve, not only the step that is unclear.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried or read so far?
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: 0.1.0, or the output of `git rev-parse --short HEAD`
