@@ -260,7 +260,7 @@ test('request statuses and assessment scheduling', async (t) => {
       });
       assert.deepEqual(
         [scheduled.anytime, scheduled.startAt, scheduled.endAt],
-        [true, at(shift(today, 1), '00:00').replace('.000Z', '.000Z'), at(shift(today, 2), '00:00')],
+        [true, at(shift(today, 1), '00:00'), at(shift(today, 2), '00:00')],
       );
       assert.equal(await shown(requests.later), 'UPCOMING');
       assert.ok(!(await ok('GET', '/assessments?unscheduled=true')).some((row) => row.id === assessment.id));

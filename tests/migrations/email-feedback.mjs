@@ -213,9 +213,10 @@ try {
   );
   reject(
     'a reason that does not match the feedback',
-    suppress('s-4', 'gone2@example.invalid', 'COMPLAINT', 'f-bounce')
-      .replace("'gone2@example.invalid'", "'gone@example.invalid'")
-      .replace("'s-4'", "'s-4'"),
+    suppress('s-4', 'gone2@example.invalid', 'COMPLAINT', 'f-bounce').replace(
+      "'gone2@example.invalid'",
+      "'gone@example.invalid'",
+    ),
     'EmailSuppression_(source|active_key)',
   );
   reject(

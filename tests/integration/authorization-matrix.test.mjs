@@ -770,7 +770,7 @@ test('authorization sweep over every documented operation', async (t) => {
         assert.deepEqual(
           [
             sentinels.filter((value) => text.includes(value)),
-            moneyKeys(result).filter((key) => !/^\.(total|totals)|Seconds$/.test(key)),
+            moneyKeys(result).filter((key) => !/^\.totals?$|Seconds$/.test(key)),
           ],
           [[], []],
           path,
