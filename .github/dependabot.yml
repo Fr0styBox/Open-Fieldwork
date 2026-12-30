@@ -28,6 +28,11 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@nestjs/*'
         update-types: [version-update:semver-major]
+      # The newest TypeScript that the linter and the frameworks support, and the types of the oldest supported Node.js.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -55,3 +60,7 @@ updates:
     cooldown:
       default-days: 7
     labels: [dependencies]
+    ignore:
+      # A new major version cannot read the existing data files; it needs a dump and restore (docs/operations/).
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
