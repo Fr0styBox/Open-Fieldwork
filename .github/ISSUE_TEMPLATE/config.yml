@@ -1,8 +1,6 @@
 blank_issues_enabled: false
+# GitHub adds the entry for private security reports itself.
 contact_links:
-  - name: Report a security vulnerability
-    url: https://github.com/niyasnext/Open-Fieldwork/security/advisories/new
-    about: Never report a security problem in a public issue. This form is private (see SECURITY.md).
   - name: Ideas and open-ended discussion
     url: https://github.com/niyasnext/Open-Fieldwork/discussions
     about: Talk about an idea before it is a feature request, or show how you use Open Fieldwork.
